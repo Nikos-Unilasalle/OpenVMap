@@ -1,0 +1,66 @@
+.main-window {
+  display: grid;
+  grid-template-columns: 220px 200px 1fr 260px;
+  grid-template-rows: 100vh;
+  background: #111;
+  color: #eee;
+  font-family: system-ui, sans-serif;
+}
+
+.panel {
+  border-right: 1px solid #2a2a2a;
+  padding: 12px;
+  overflow: auto;
+  box-sizing: border-box;
+}
+
+.panel h2 {
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #888;
+  margin: 0 0 12px;
+}
+
+.placeholder {
+  color: #555;
+  font-size: 13px;
+}
+
+.scene-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.scene-list button {
+  width: 100%;
+  text-align: left;
+  background: #1c1c1c;
+  border: 1px solid #2a2a2a;
+  color: #ddd;
+  padding: 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.scene-list button.active {
+  border-color: #5b8def;
+  color: #fff;
+}
+
+.scene-editor {
+  display: flex;
+  flex-direction: column;
+  border-right: none;
+}
+
+.canvas-host {
+  flex: 1;
+  background: #000;
+  border: 1px solid #2a2a2a;
+  min-height: 0;
+}
