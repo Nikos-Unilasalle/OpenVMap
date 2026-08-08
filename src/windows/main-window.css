@@ -102,7 +102,74 @@
 
 .shape-toolbar-selected {
   display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.shape-toolbar-selected-actions {
+  display: flex;
   gap: 6px;
+}
+
+.field-label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  color: #999;
+}
+
+.field-label select {
+  background: #1c1c1c;
+  border: 1px solid #2a2a2a;
+  color: #ddd;
+  padding: 5px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+.crop-editor {
+  border: 1px solid #2a2a2a;
+  border-radius: 4px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.crop-editor-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  color: #999;
+}
+
+.crop-editor-header button {
+  background: transparent;
+  border: 1px solid #2a2a2a;
+  color: #ccc;
+  border-radius: 3px;
+  padding: 2px 6px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.crop-slider {
+  display: grid;
+  grid-template-columns: 16px 1fr 32px;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: #999;
+}
+
+.crop-slider input[type="range"] {
+  width: 100%;
+}
+
+.crop-value {
+  text-align: right;
 }
 
 .panel {

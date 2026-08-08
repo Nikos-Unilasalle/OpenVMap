@@ -82,6 +82,7 @@ export function MainWindow() {
           {activeScene && (
             <ShapeToolbar
               scene={activeScene}
+              media={project.media}
               canvasWidth={project.canvasWidth}
               canvasHeight={project.canvasHeight}
               selectedShapeId={selectedShapeId}

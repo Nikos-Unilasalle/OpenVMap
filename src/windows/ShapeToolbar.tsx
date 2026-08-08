@@ -1,6 +1,7 @@
 import { useProjectStore } from "../shared/store";
-import { Scene } from "../shared/types";
+import { MediaAsset, Scene } from "../shared/types";
 import { addPointTo, createBezier, createCircle, createLine, createRect } from "../shared/shapeFactory";
+import { ShapeMediaBinding } from "./ShapeMediaBinding";
 
 const TYPE_LABEL: Record<string, string> = {
   rect: "Rect",
@@ -11,13 +12,21 @@ const TYPE_LABEL: Record<string, string> = {
 
 interface ShapeToolbarProps {
   scene: Scene;
+  media: MediaAsset[];
   canvasWidth: number;
   canvasHeight: number;
   selectedShapeId: string | null;
   onSelectShape: (id: string | null) => void;
 }
 
-export function ShapeToolbar({ scene, canvasWidth, canvasHeight, selectedShapeId, onSelectShape }: ShapeToolbarProps) {
+export function ShapeToolbar({
+  scene,
+  media,
+  canvasWidth,
+  canvasHeight,
+  selectedShapeId,
+  onSelectShape,
+}: ShapeToolbarProps) {
   const addShape = useProjectStore((s) => s.addShape);
   const removeShape = useProjectStore((s) => s.removeShape);
   const updateShape = useProjectStore((s) => s.updateShape);
@@ -73,10 +82,17 @@ export function ShapeToolbar({ scene, canvasWidth, canvasHeight, selectedShapeId
 
       {selectedShape && (
         <div className="shape-toolbar-selected">
-          {(selectedShape.type === "bezier" || selectedShape.type === "line") && (
-            <button onClick={handleAddPoint}>+ Point</button>
-          )}
-          <button onClick={handleDelete}>Delete</button>
+          <ShapeMediaBinding
+            shape={selectedShape}
+            media={media}
+            onUpdate={(patch) => updateShape(scene.id, selectedShape.id, patch)}
+          />
+          <div className="shape-toolbar-selected-actions">
+            {(selectedShape.type === "bezier" || selectedShape.type === "line") && (
+              <button onClick={handleAddPoint}>+ Point</button>
+            )}
+            <button onClick={handleDelete}>Delete</button>
+          </div>
         </div>
       )}
     </div>
