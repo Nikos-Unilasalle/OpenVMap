@@ -94,6 +94,33 @@ export function resolveMediaUrl(media: MediaAsset): string {
   return convertFileSrc(media.filePath);
 }
 
+const DEFAULT_ASPECT_RATIO = 16 / 9;
+
+/** Natural width/height ratio of image/video media, for sizing a new shape. Falls back to 16:9. */
+export async function getMediaAspectRatio(media: MediaAsset): Promise<number> {
+  const url = resolveMediaUrl(media);
+  if (media.type === "image") {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve(img.naturalWidth / img.naturalHeight || DEFAULT_ASPECT_RATIO);
+      img.onerror = () => resolve(DEFAULT_ASPECT_RATIO);
+      img.src = url;
+    });
+  }
+  if (media.type === "video") {
+    return new Promise((resolve) => {
+      const video = document.createElement("video");
+      video.addEventListener("loadedmetadata", () => {
+        resolve(video.videoWidth / video.videoHeight || DEFAULT_ASPECT_RATIO);
+        video.src = "";
+      });
+      video.addEventListener("error", () => resolve(DEFAULT_ASPECT_RATIO));
+      video.src = url;
+    });
+  }
+  return DEFAULT_ASPECT_RATIO;
+}
+
 export async function pickCableFolder(): Promise<MediaAsset | null> {
   const selection = await open({ directory: true, multiple: false });
   if (!selection || Array.isArray(selection)) return null;

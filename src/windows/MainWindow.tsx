@@ -10,6 +10,7 @@ import { ShapeToolbar } from "./ShapeToolbar";
 import { SceneSettings } from "./SceneSettings";
 import { AudioMixer } from "./AudioMixer";
 import { TransportControl } from "./TransportControl";
+import { useCanvasMediaDrop } from "./useCanvasMediaDrop";
 import "./main-window.css";
 
 export function MainWindow() {
@@ -42,6 +43,20 @@ export function MainWindow() {
     [project.media],
   );
 
+  const {
+    mediaBinRef,
+    canvasHostRef,
+    isDragOverMedia,
+    isDragOverCanvas,
+    dropError,
+    handleCanvasDragOver,
+    handleCanvasDrop,
+  } = useCanvasMediaDrop({
+    editingScene,
+    canvasWidth: project.canvasWidth,
+    canvasHeight: project.canvasHeight,
+  });
+
   function handleAddScene() {
     const id = addScene(`Scene ${project.scenes.length + 1}`);
     setEditingSceneId(id);
@@ -51,9 +66,9 @@ export function MainWindow() {
     <div className="main-window">
       <ProjectPanel />
       <div className="main-window-body">
-        <aside className="panel media-bin">
+        <aside className="panel media-bin" ref={mediaBinRef}>
           <h2>Chutier</h2>
-          <MediaBin />
+          <MediaBin isDragOver={isDragOverMedia} />
         </aside>
 
         <section className="panel scene-list">
@@ -84,7 +99,12 @@ export function MainWindow() {
 
         <main className="panel scene-editor">
           <h2>Scene editor</h2>
-          <div className="canvas-host">
+          <div
+            className={`canvas-host${isDragOverCanvas ? " drag-over" : ""}`}
+            ref={canvasHostRef}
+            onDragOver={handleCanvasDragOver}
+            onDrop={handleCanvasDrop}
+          >
             {editingScene && (
               <SceneRenderer
                 scene={editingScene}
@@ -101,6 +121,7 @@ export function MainWindow() {
               />
             )}
           </div>
+          {dropError && <p className="error">{dropError}</p>}
         </main>
 
         <aside className="panel control-panel">

@@ -91,6 +91,35 @@ export function createLine(ctx: FactoryContext): LineShape {
   };
 }
 
+/** Sizes a new rect to a media's aspect ratio, centered at a drop position. */
+export function createRectForMedia(
+  ctx: FactoryContext,
+  mediaId: string,
+  aspectRatio: number,
+  center: Point,
+): RectShape {
+  const maxWidth = ctx.canvasWidth * 0.4;
+  const maxHeight = ctx.canvasHeight * 0.4;
+  let w = maxWidth;
+  let h = w / aspectRatio;
+  if (h > maxHeight) {
+    h = maxHeight;
+    w = h * aspectRatio;
+  }
+  return {
+    ...mediaBoundFields("Rect", ctx),
+    mediaId,
+    type: "rect",
+    corners: [
+      { x: center.x - w / 2, y: center.y - h / 2 },
+      { x: center.x + w / 2, y: center.y - h / 2 },
+      { x: center.x + w / 2, y: center.y + h / 2 },
+      { x: center.x - w / 2, y: center.y + h / 2 },
+    ],
+    edgeMidpoints: {},
+  };
+}
+
 export function addPointTo(shape: BezierShape | LineShape): Point[] {
   const last = shape.points[shape.points.length - 1];
   const prev = shape.points[shape.points.length - 2] ?? last;

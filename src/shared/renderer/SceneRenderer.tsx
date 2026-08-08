@@ -4,6 +4,7 @@ import { DEFAULT_CANVAS_HEIGHT, DEFAULT_CANVAS_WIDTH, MediaAsset, Scene, Shape }
 import { buildShapeDisplay } from "./shapes";
 import { buildHandles } from "./handles";
 import { getCachedTexture, getLiveCanvasMediaIds, getVideoElement, loadMediaTexture } from "./textures";
+import { computeCanvasFit } from "./fit";
 
 interface SceneRendererProps {
   scene: Scene | null;
@@ -71,13 +72,16 @@ export function SceneRenderer({
 
         function fitLayer() {
           const { width, height } = canvasSizeRef.current;
-          const scale = Math.min(app.renderer.width / width, app.renderer.height / height);
+          const { scale, offsetX, offsetY } = computeCanvasFit(
+            app.renderer.width,
+            app.renderer.height,
+            width,
+            height,
+          );
           layer.scale.set(scale);
           handleLayer.scale.set(scale);
-          const x = (app.renderer.width - width * scale) / 2;
-          const y = (app.renderer.height - height * scale) / 2;
-          layer.position.set(x, y);
-          handleLayer.position.set(x, y);
+          layer.position.set(offsetX, offsetY);
+          handleLayer.position.set(offsetX, offsetY);
         }
 
         app.renderer.on("resize", fitLayer);

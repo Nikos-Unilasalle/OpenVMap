@@ -1,8 +1,6 @@
-import { useEffect, useState } from "react";
-import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { useState } from "react";
 import { useProjectStore } from "../shared/store";
-import { buildMediaAssets, pickCableFolder, pickMediaFiles } from "../shared/mediaImport";
-import "./media-bin.css";
+import { pickCableFolder, pickMediaFiles } from "../shared/mediaImport";
 
 const TYPE_ICON: Record<string, string> = {
   image: "🖼",
@@ -11,30 +9,17 @@ const TYPE_ICON: Record<string, string> = {
   cable: "🔗",
 };
 
-export function MediaBin() {
+export const MEDIA_DRAG_MIME = "application/x-videomapping-media-id";
+
+interface MediaBinProps {
+  isDragOver: boolean;
+}
+
+export function MediaBin({ isDragOver }: MediaBinProps) {
   const media = useProjectStore((s) => s.project.media);
   const addMedia = useProjectStore((s) => s.addMedia);
   const removeMedia = useProjectStore((s) => s.removeMedia);
-  const [isDragOver, setIsDragOver] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const unlistenPromise = getCurrentWebview().onDragDropEvent((event) => {
-      if (event.payload.type === "over") {
-        setIsDragOver(true);
-      } else if (event.payload.type === "drop") {
-        setIsDragOver(false);
-        buildMediaAssets(event.payload.paths)
-          .then((assets) => assets.forEach(addMedia))
-          .catch((err) => setError(String(err)));
-      } else {
-        setIsDragOver(false);
-      }
-    });
-    return () => {
-      void unlistenPromise.then((unlisten) => unlisten());
-    };
-  }, [addMedia]);
 
   async function handleImportFiles() {
     try {
@@ -65,7 +50,13 @@ export function MediaBin() {
       {error && <p className="error">{error}</p>}
       <div className="media-grid">
         {media.map((item) => (
-          <div className="media-card" key={item.id} title={item.name}>
+          <div
+            className="media-card"
+            key={item.id}
+            title={item.name}
+            draggable
+            onDragStart={(e) => e.dataTransfer.setData(MEDIA_DRAG_MIME, item.id)}
+          >
             <div className="media-thumb">
               {item.thumbnailPath ? (
                 <img src={item.thumbnailPath} alt={item.name} />
