@@ -5,6 +5,7 @@ import { SceneRenderer } from "../shared/renderer/SceneRenderer";
 import { RectShape } from "../shared/types";
 import { startBroadcasting } from "../shared/ipc";
 import { OutputPanel } from "./OutputPanel";
+import { MediaBin } from "./MediaBin";
 import "./main-window.css";
 
 export function MainWindow() {
@@ -55,7 +56,7 @@ export function MainWindow() {
     <div className="main-window">
       <aside className="panel media-bin">
         <h2>Chutier</h2>
-        <p className="placeholder">Media import — coming next</p>
+        <MediaBin />
       </aside>
 
       <section className="panel scene-list">
