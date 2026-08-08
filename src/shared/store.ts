@@ -24,7 +24,6 @@ interface ProjectStore {
   addScene: (name: string) => string;
   removeScene: (sceneId: string) => void;
   updateScene: (sceneId: string, patch: Partial<Pick<Scene, "name" | "transitionDuration" | "transitionEasing">>) => void;
-  setActiveScene: (sceneId: string) => void;
   goLive: (sceneId: string) => void;
 
   addShape: (sceneId: string, shape: Shape) => void;
@@ -37,7 +36,6 @@ interface ProjectStore {
   removeAudioTrack: (sceneId: string, trackId: string) => void;
 
   setTransition: (transition: TransitionState) => void;
-  clearTransition: () => void;
 
   setIsPlaying: (isPlaying: boolean) => void;
   togglePlaying: () => void;
@@ -75,11 +73,20 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
       project: { ...state.project, media: [...state.project.media, media] },
     })),
 
+  // Deleting an asset also clears every reference to it, so no shape is left
+  // bound to a media id that no longer exists.
   removeMedia: (mediaId) =>
     set((state) => ({
       project: {
         ...state.project,
         media: state.project.media.filter((m) => m.id !== mediaId),
+        scenes: state.project.scenes.map((scene) => ({
+          ...scene,
+          shapes: scene.shapes.map((shape) =>
+            shape.type !== "line" && shape.mediaId === mediaId ? { ...shape, mediaId: null } : shape,
+          ),
+          audioTracks: scene.audioTracks.filter((track) => track.mediaId !== mediaId),
+        })),
       },
     })),
 
@@ -118,11 +125,6 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
   updateScene: (sceneId, patch) =>
     set((state) => ({
       project: mapScene(state.project, sceneId, (scene) => ({ ...scene, ...patch })),
-    })),
-
-  setActiveScene: (sceneId) =>
-    set((state) => ({
-      project: { ...state.project, activeSceneId: sceneId },
     })),
 
   goLive: (sceneId) => {
@@ -207,8 +209,6 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
     })),
 
   setTransition: (transition) => set({ transition }),
-  clearTransition: () => set({ transition: emptyTransition }),
-
   setIsPlaying: (isPlaying) => set({ isPlaying }),
   togglePlaying: () => set((state) => ({ isPlaying: !state.isPlaying })),
 }));

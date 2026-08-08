@@ -1,19 +1,9 @@
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
 import { Project } from "./types";
+import { normalizeProject } from "./projectMigration";
 
 const PROJECT_FILTER = { name: "OpenVMap Project", extensions: ["vmap"] };
-
-function isValidProject(value: unknown): value is Project {
-  if (!value || typeof value !== "object") return false;
-  const p = value as Record<string, unknown>;
-  return (
-    p.version === 1 &&
-    typeof p.name === "string" &&
-    Array.isArray(p.scenes) &&
-    Array.isArray(p.media)
-  );
-}
 
 export async function pickSavePath(defaultName: string): Promise<string | null> {
   const path = await save({
@@ -36,9 +26,9 @@ export async function pickAndLoadProject(): Promise<{ path: string; project: Pro
 
 export async function loadProjectFromPath(path: string): Promise<Project> {
   const text = await readTextFile(path);
-  const parsed = JSON.parse(text);
-  if (!isValidProject(parsed)) {
-    throw new Error(`Invalid project file: ${path}`);
+  const project = normalizeProject(JSON.parse(text));
+  if (!project) {
+    throw new Error(`Not a valid OpenVMap project: ${path}`);
   }
-  return parsed;
+  return project;
 }

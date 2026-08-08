@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useProjectStore } from "../shared/store";
 import { pickCableFolder, pickMediaFiles } from "../shared/mediaImport";
+import { releaseMediaTexture } from "../shared/renderer/textures";
 import "./media-bin.css";
 
 const TYPE_ICON: Record<string, string> = {
@@ -66,7 +67,13 @@ export function MediaBin({ isDragOver }: MediaBinProps) {
               )}
             </div>
             <span className="media-name">{item.name}</span>
-            <button className="media-remove" onClick={() => removeMedia(item.id)}>
+            <button
+              className="media-remove"
+              onClick={() => {
+                removeMedia(item.id);
+                releaseMediaTexture(item.id);
+              }}
+            >
               ×
             </button>
           </div>

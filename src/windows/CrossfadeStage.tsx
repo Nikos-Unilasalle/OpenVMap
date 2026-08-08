@@ -74,6 +74,7 @@ export function CrossfadeStage({
           resolveMediaUrl={resolveMediaUrl}
           canvasWidth={canvasWidth}
           canvasHeight={canvasHeight}
+          isPlaying={isPlaying}
         />
       </div>
     </div>

@@ -1,0 +1,122 @@
+import { describe, expect, test } from "vitest";
+import { normalizeProject } from "./projectMigration";
+import { DEFAULT_CANVAS_HEIGHT, DEFAULT_CANVAS_WIDTH } from "./types";
+
+describe("normalizeProject", () => {
+  test("returns null when the input is not a project object", () => {
+    expect(normalizeProject(null)).toBeNull();
+    expect(normalizeProject("nope")).toBeNull();
+    expect(normalizeProject({ scenes: [] })).toBeNull();
+  });
+
+  test("fills in canvas dimensions missing from pre-0.1 files", () => {
+    const project = normalizeProject({ name: "Old", scenes: [], media: [] });
+
+    expect(project?.canvasWidth).toBe(DEFAULT_CANVAS_WIDTH);
+    expect(project?.canvasHeight).toBe(DEFAULT_CANVAS_HEIGHT);
+  });
+
+  test("converts legacy audioTrackIds into full audio tracks", () => {
+    const project = normalizeProject({
+      name: "Old",
+      media: [],
+      scenes: [{ id: "s1", name: "Scene 1", shapes: [], audioTrackIds: ["media-a", "media-b"] }],
+    });
+
+    expect(project?.scenes[0].audioTracks).toEqual([
+      { id: expect.any(String), mediaId: "media-a", volume: 1, muted: false },
+      { id: expect.any(String), mediaId: "media-b", volume: 1, muted: false },
+    ]);
+  });
+
+  test("defaults outline fields absent before the outline feature", () => {
+    const project = normalizeProject({
+      name: "Old",
+      media: [],
+      scenes: [
+        {
+          id: "s1",
+          shapes: [{ id: "r1", type: "rect", corners: [], mediaId: null }],
+          audioTracks: [],
+        },
+      ],
+    });
+    const shape = project?.scenes[0].shapes[0];
+
+    expect(shape).toMatchObject({ strokeEnabled: false, strokeColor: "#ffffff", strokeWidth: 3 });
+  });
+
+  test("gives a rect with corrupt corners a usable fallback quad", () => {
+    const project = normalizeProject({
+      name: "P",
+      media: [],
+      scenes: [{ id: "s1", shapes: [{ id: "r1", type: "rect", corners: [{ x: 1, y: 2 }] }], audioTracks: [] }],
+    });
+    const shape = project?.scenes[0].shapes[0];
+
+    expect(shape?.type).toBe("rect");
+    expect(shape && "corners" in shape && shape.corners).toHaveLength(4);
+  });
+
+  test("gives a line the default colour when the field predates it", () => {
+    const project = normalizeProject({
+      name: "P",
+      media: [],
+      scenes: [
+        {
+          id: "s1",
+          shapes: [{ id: "l1", type: "line", points: [{ x: 0, y: 0 }, { x: 10, y: 10 }] }],
+          audioTracks: [],
+        },
+      ],
+    });
+    const shape = project?.scenes[0].shapes[0];
+
+    expect(shape && "color" in shape && shape.color).toBe("#f2c14e");
+  });
+
+  test("drops unknown shape types and malformed media rather than crashing", () => {
+    const project = normalizeProject({
+      name: "P",
+      media: [{ id: "m1", type: "image", filePath: "/a.png" }, { id: "m2", type: "bogus" }, null],
+      scenes: [{ id: "s1", shapes: [{ type: "hexagon" }, null], audioTracks: [] }],
+    });
+
+    expect(project?.media).toHaveLength(1);
+    expect(project?.scenes[0].shapes).toHaveLength(0);
+  });
+
+  test("repoints activeSceneId when it references a missing scene", () => {
+    const project = normalizeProject({
+      name: "P",
+      media: [],
+      activeSceneId: "gone",
+      scenes: [{ id: "s1", shapes: [], audioTracks: [] }],
+    });
+
+    expect(project?.activeSceneId).toBe("s1");
+  });
+
+  test("preserves a valid current-format project unchanged", () => {
+    const input = {
+      version: 1,
+      name: "Show",
+      canvasWidth: 1280,
+      canvasHeight: 720,
+      activeSceneId: "s1",
+      media: [{ id: "m1", name: "clip.mp4", type: "video", filePath: "/clip.mp4" }],
+      scenes: [
+        {
+          id: "s1",
+          name: "Intro",
+          shapes: [],
+          audioTracks: [{ id: "a1", mediaId: "m1", volume: 0.5, muted: true }],
+          transitionDuration: 2,
+          transitionEasing: "linear",
+        },
+      ],
+    };
+
+    expect(normalizeProject(input)).toEqual(input);
+  });
+});

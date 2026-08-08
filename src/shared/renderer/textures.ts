@@ -21,9 +21,16 @@ export async function loadMediaTexture(media: MediaAsset, srcUrl: string): Promi
   const inFlight = pending.get(media.id);
   if (inFlight) return inFlight;
 
-  const promise = (
-    media.type === "cable" ? loadCablePatch(media.id, media.filePath) : Assets.load<Texture>(srcUrl)
-  ).then((texture) => {
+  // Videos must loop — Pixi's VideoSource defaults to loop:false, which would
+  // freeze every clip on its last frame mid-show.
+  const load =
+    media.type === "cable"
+      ? loadCablePatch(media.id, media.filePath)
+      : media.type === "video"
+        ? Assets.load<Texture>({ src: srcUrl, data: { loop: true, muted: true, autoPlay: true } })
+        : Assets.load<Texture>(srcUrl);
+
+  const promise = load.then((texture) => {
     cache.set(media.id, texture);
     pending.delete(media.id);
     if (media.type === "cable") liveCanvasMediaIds.add(media.id);
@@ -38,6 +45,8 @@ export function releaseMediaTexture(mediaId: string): void {
   if (!texture) return;
   texture.destroy(true);
   cache.delete(mediaId);
+  pending.delete(mediaId);
+  liveCanvasMediaIds.delete(mediaId);
 }
 
 export function getVideoElement(mediaId: string): HTMLVideoElement | null {

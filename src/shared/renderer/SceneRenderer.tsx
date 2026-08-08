@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Application, Container, Graphics, Texture } from "pixi.js";
 import { DEFAULT_CANVAS_HEIGHT, DEFAULT_CANVAS_WIDTH, MediaAsset, Scene, Shape } from "../types";
 import { buildShapeDisplay } from "./shapes";
@@ -42,6 +42,11 @@ export function SceneRenderer({
   const displaysRef = useRef<Map<string, { shape: Shape; display: Container }>>(new Map());
   const canvasSizeRef = useRef({ width: canvasWidth, height: canvasHeight });
   canvasSizeRef.current = { width: canvasWidth, height: canvasHeight };
+
+  // Pixi initialises asynchronously, so the sync effects below would otherwise
+  // run once against a null layer and not run again until `scene` changed
+  // identity — leaving a freshly opened window empty.
+  const [isReady, setIsReady] = useState(false);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -96,15 +101,20 @@ export function SceneRenderer({
         layerRef.current = layer;
         handleLayerRef.current = handleLayer;
         appRef.current = app;
+        setIsReady(true);
       })
       .catch((err) => console.error("Pixi init failed", err));
 
     return () => {
       disposed = true;
+      setIsReady(false);
       layerRef.current = null;
       handleLayerRef.current = null;
       displaysRef.current.clear();
-      appRef.current?.destroy(true, { children: true, texture: true });
+      // texture:false — textures live in the shared module cache and are reused
+      // by the other renderer during a crossfade. Destroying them here would
+      // blank out the scene that is still on screen.
+      appRef.current?.destroy(true, { children: true, texture: false });
       appRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -146,7 +156,7 @@ export function SceneRenderer({
         displaysRef.current.delete(id);
       }
     }
-  }, [scene, mediaMap, resolveMediaUrl, interactive, onSelectShape]);
+  }, [isReady, scene, mediaMap, resolveMediaUrl, interactive, onSelectShape]);
 
   useEffect(() => {
     if (!scene) return;
@@ -175,7 +185,7 @@ export function SceneRenderer({
 
     const handles = buildHandles(shape, app, layer, (patch) => onUpdateShape(shape.id, patch));
     handleLayer.addChild(handles);
-  });
+  }, [isReady, scene, selectedShapeId, interactive, onUpdateShape]);
 
   function refreshShapeTexture(shapeId: string, texture: Texture) {
     const layer = layerRef.current;
