@@ -78,20 +78,23 @@ function buildMoveHandle(
   const unsubscribe = onShiftChange(redraw);
   handle.once("destroyed", unsubscribe);
 
-  let lastLocal: Point | null = null;
+  // Delta is always measured from the drag's start position and applied to the
+  // (stale, frozen-at-build-time) base shape — not accumulated tick-to-tick —
+  // because the handle is rebuilt with a fresh closure on every store update
+  // mid-drag, while these listeners (registered on the stable `app.stage`)
+  // keep running from the original pointerdown closure.
+  let startLocal: Point | null = null;
 
   function onMove(event: FederatedPointerEvent) {
+    if (!startLocal) return;
     const local = event.getLocalPosition(layer);
-    if (lastLocal) {
-      const delta = { x: local.x - lastLocal.x, y: local.y - lastLocal.y };
-      if (canPan && isShiftHeld() && onPan) onPan(delta);
-      else onTranslate(delta);
-    }
-    lastLocal = local;
+    const delta = { x: local.x - startLocal.x, y: local.y - startLocal.y };
+    if (canPan && isShiftHeld() && onPan) onPan(delta);
+    else onTranslate(delta);
   }
 
   function onUp() {
-    lastLocal = null;
+    startLocal = null;
     app.stage.off("pointermove", onMove);
     app.stage.off("pointerup", onUp);
     app.stage.off("pointerupoutside", onUp);
@@ -99,7 +102,7 @@ function buildMoveHandle(
 
   handle.on("pointerdown", (event: FederatedPointerEvent) => {
     event.stopPropagation();
-    lastLocal = event.getLocalPosition(layer);
+    startLocal = event.getLocalPosition(layer);
     app.stage.on("pointermove", onMove);
     app.stage.on("pointerup", onUp);
     app.stage.on("pointerupoutside", onUp);

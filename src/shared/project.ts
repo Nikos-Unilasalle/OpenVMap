@@ -2,7 +2,7 @@ import { open, save } from "@tauri-apps/plugin-dialog";
 import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
 import { Project } from "./types";
 
-const PROJECT_FILTER = { name: "VideoMapping Project", extensions: ["vmap"] };
+const PROJECT_FILTER = { name: "OpenVMap Project", extensions: ["vmap"] };
 
 function isValidProject(value: unknown): value is Project {
   if (!value || typeof value !== "object") return false;

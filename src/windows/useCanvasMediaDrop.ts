@@ -1,5 +1,6 @@
 import { DragEvent, useEffect, useRef, useState } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useProjectStore } from "../shared/store";
 import { Point, Scene } from "../shared/types";
 import { buildMediaAssets, getMediaAspectRatio } from "../shared/mediaImport";
@@ -24,8 +25,20 @@ export function useCanvasMediaDrop({ editingScene, canvasWidth, canvasHeight }: 
 
   const mediaBinRef = useRef<HTMLDivElement>(null);
   const canvasHostRef = useRef<HTMLDivElement>(null);
+  const scaleFactorRef = useRef(1);
   const [dragZone, setDragZone] = useState<DragZone>(null);
   const [dropError, setDropError] = useState<string | null>(null);
+
+  useEffect(() => {
+    getCurrentWindow()
+      .scaleFactor()
+      .then((factor) => {
+        scaleFactorRef.current = factor;
+      })
+      .catch(() => {
+        scaleFactorRef.current = window.devicePixelRatio || 1;
+      });
+  }, []);
 
   function resolveZone(x: number, y: number): DragZone {
     const mediaRect = mediaBinRef.current?.getBoundingClientRect();
@@ -61,7 +74,7 @@ export function useCanvasMediaDrop({ editingScene, canvasWidth, canvasHeight }: 
 
   useEffect(() => {
     const unlistenPromise = getCurrentWebview().onDragDropEvent((event) => {
-      const scaleFactor = window.devicePixelRatio || 1;
+      const scaleFactor = scaleFactorRef.current;
 
       if (event.payload.type === "over") {
         setDragZone(resolveZone(event.payload.position.x / scaleFactor, event.payload.position.y / scaleFactor));

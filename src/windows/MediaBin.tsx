@@ -9,7 +9,7 @@ const TYPE_ICON: Record<string, string> = {
   cable: "🔗",
 };
 
-export const MEDIA_DRAG_MIME = "application/x-videomapping-media-id";
+export const MEDIA_DRAG_MIME = "application/x-openvmap-media-id";
 
 interface MediaBinProps {
   isDragOver: boolean;
