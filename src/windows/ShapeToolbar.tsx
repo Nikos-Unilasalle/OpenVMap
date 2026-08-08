@@ -82,11 +82,22 @@ export function ShapeToolbar({
 
       {selectedShape && (
         <div className="shape-toolbar-selected">
-          <ShapeMediaBinding
-            shape={selectedShape}
-            media={media}
-            onUpdate={(patch) => updateShape(scene.id, selectedShape.id, patch)}
-          />
+          {selectedShape.type === "line" ? (
+            <label className="field-label">
+              Color
+              <input
+                type="color"
+                value={selectedShape.color}
+                onChange={(e) => updateShape(scene.id, selectedShape.id, { color: e.target.value })}
+              />
+            </label>
+          ) : (
+            <ShapeMediaBinding
+              shape={selectedShape}
+              media={media}
+              onUpdate={(patch) => updateShape(scene.id, selectedShape.id, patch)}
+            />
+          )}
           <div className="shape-toolbar-selected-actions">
             {(selectedShape.type === "bezier" || selectedShape.type === "line") && (
               <button onClick={handleAddPoint}>+ Point</button>

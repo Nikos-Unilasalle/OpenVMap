@@ -1,5 +1,5 @@
 import { Container, Graphics, MeshSimple, Sprite, Texture } from "pixi.js";
-import { Shape } from "../types";
+import { Crop, Shape } from "../types";
 import { buildCornerPinMesh } from "./warp";
 
 const PLACEHOLDER_COLOR = 0x333333;
@@ -15,7 +15,7 @@ function boundingBox(points: { x: number; y: number }[]) {
 function texturedSpriteWithMask(
   texture: Texture | null,
   bounds: { x: number; y: number; width: number; height: number },
-  crop: Shape["crop"],
+  crop: Crop,
   mask: Graphics,
 ): Container {
   const container = new Container();
@@ -76,7 +76,7 @@ function buildLine(shape: Extract<Shape, { type: "line" }>): Container {
   if (!first) return g;
   g.moveTo(first.x, first.y);
   for (const p of rest) g.lineTo(p.x, p.y);
-  g.stroke({ width: shape.strokeWidth, color: PLACEHOLDER_COLOR });
+  g.stroke({ width: shape.strokeWidth, color: shape.color });
   return g;
 }
 

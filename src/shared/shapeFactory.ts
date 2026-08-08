@@ -9,14 +9,20 @@ interface FactoryContext {
   existingCount: number;
 }
 
-function baseFields(name: string, ctx: FactoryContext) {
+function commonFields(name: string, ctx: FactoryContext) {
   return {
     id: uuid(),
     name: `${name} ${ctx.existingCount + 1}`,
-    mediaId: null,
     opacity: 1,
     blendMode: "normal" as const,
     visible: true,
+  };
+}
+
+function mediaBoundFields(name: string, ctx: FactoryContext) {
+  return {
+    ...commonFields(name, ctx),
+    mediaId: null,
     crop: DEFAULT_CROP,
   };
 }
@@ -27,7 +33,7 @@ export function createRect(ctx: FactoryContext): RectShape {
   const cx = ctx.canvasWidth / 2;
   const cy = ctx.canvasHeight / 2;
   return {
-    ...baseFields("Rect", ctx),
+    ...mediaBoundFields("Rect", ctx),
     type: "rect",
     corners: [
       { x: cx - w / 2, y: cy - h / 2 },
@@ -41,7 +47,7 @@ export function createRect(ctx: FactoryContext): RectShape {
 
 export function createCircle(ctx: FactoryContext): CircleShape {
   return {
-    ...baseFields("Circle", ctx),
+    ...mediaBoundFields("Circle", ctx),
     type: "circle",
     center: { x: ctx.canvasWidth / 2, y: ctx.canvasHeight / 2 },
     radiusX: ctx.canvasWidth * 0.15,
@@ -54,7 +60,7 @@ export function createBezier(ctx: FactoryContext): BezierShape {
   const cy = ctx.canvasHeight / 2;
   const r = ctx.canvasWidth * 0.15;
   return {
-    ...baseFields("Bezier", ctx),
+    ...mediaBoundFields("Bezier", ctx),
     type: "bezier",
     closed: true,
     points: [
@@ -71,9 +77,10 @@ export function createLine(ctx: FactoryContext): LineShape {
   const cy = ctx.canvasHeight / 2;
   const len = ctx.canvasWidth * 0.2;
   return {
-    ...baseFields("Line", ctx),
+    ...commonFields("Line", ctx),
     type: "line",
     strokeWidth: 6,
+    color: "#f2c14e",
     points: [
       { x: cx - len / 2, y: cy },
       { x: cx + len / 2, y: cy },

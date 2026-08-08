@@ -12,39 +12,44 @@ export interface Crop {
   height: number;
 }
 
-interface BaseShape {
+interface ShapeCommon {
   id: string;
   name: string;
-  mediaId: string | null;
   opacity: number;
   blendMode: BlendMode;
-  crop: Crop;
   visible: boolean;
 }
 
-export interface RectShape extends BaseShape {
+interface MediaBinding {
+  mediaId: string | null;
+  crop: Crop;
+}
+
+export interface RectShape extends ShapeCommon, MediaBinding {
   type: "rect";
   corners: [Point, Point, Point, Point];
   edgeMidpoints: Partial<Record<"top" | "right" | "bottom" | "left", Point>>;
 }
 
-export interface CircleShape extends BaseShape {
+export interface CircleShape extends ShapeCommon, MediaBinding {
   type: "circle";
   center: Point;
   radiusX: number;
   radiusY: number;
 }
 
-export interface BezierShape extends BaseShape {
+export interface BezierShape extends ShapeCommon, MediaBinding {
   type: "bezier";
   points: Point[];
   closed: boolean;
 }
 
-export interface LineShape extends BaseShape {
+/** Lines are vector strokes only — no media mapping, just a color. */
+export interface LineShape extends ShapeCommon {
   type: "line";
   points: Point[];
   strokeWidth: number;
+  color: string;
 }
 
 export type Shape = RectShape | CircleShape | BezierShape | LineShape;

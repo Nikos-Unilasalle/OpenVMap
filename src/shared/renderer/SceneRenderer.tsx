@@ -105,7 +105,7 @@ export function SceneRenderer({
         existing.display.destroy({ children: true });
       }
 
-      const media = shape.mediaId ? mediaMap[shape.mediaId] : null;
+      const media = shape.type !== "line" && shape.mediaId ? mediaMap[shape.mediaId] : null;
       const texture = media ? getCachedTexture(media.id) : null;
       const display = buildShapeDisplay(shape, texture, interactive ? onSelectShape : undefined);
       layer.addChild(display);

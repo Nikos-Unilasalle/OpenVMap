@@ -1,11 +1,13 @@
-import { Crop, MediaAsset, Shape } from "../shared/types";
+import { BezierShape, CircleShape, Crop, MediaAsset, RectShape } from "../shared/types";
 
 const DEFAULT_CROP: Crop = { x: 0, y: 0, width: 1, height: 1 };
 
+type MediaBoundShape = RectShape | CircleShape | BezierShape;
+
 interface ShapeMediaBindingProps {
-  shape: Shape;
+  shape: MediaBoundShape;
   media: MediaAsset[];
-  onUpdate: (patch: Partial<Shape>) => void;
+  onUpdate: (patch: Partial<MediaBoundShape>) => void;
 }
 
 function clamp01(value: number): number {
