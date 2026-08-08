@@ -4,7 +4,7 @@ import { buildCornerPinMesh, buildWarpedPerimeter } from "./warp";
 
 const PLACEHOLDER_COLOR = 0x333333;
 
-function boundingBox(points: Point[]) {
+export function boundingBox(points: Point[]) {
   const xs = points.map((p) => p.x);
   const ys = points.map((p) => p.y);
   const x = Math.min(...xs);
