@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Application, Container, Texture } from "pixi.js";
+import { Application, Container, Graphics, Texture } from "pixi.js";
 import { DEFAULT_CANVAS_HEIGHT, DEFAULT_CANVAS_WIDTH, MediaAsset, Scene, Shape } from "../types";
 import { buildShapeDisplay } from "./shapes";
 import { buildHandles } from "./handles";
@@ -12,6 +12,7 @@ interface SceneRendererProps {
   canvasWidth?: number;
   canvasHeight?: number;
   backgroundColor?: number;
+  backgroundAlpha?: number;
   interactive?: boolean;
   isPlaying?: boolean;
   selectedShapeId?: string | null;
@@ -26,6 +27,7 @@ export function SceneRenderer({
   canvasWidth = DEFAULT_CANVAS_WIDTH,
   canvasHeight = DEFAULT_CANVAS_HEIGHT,
   backgroundColor = 0x000000,
+  backgroundAlpha = 1,
   interactive = false,
   isPlaying = true,
   selectedShapeId = null,
@@ -47,7 +49,7 @@ export function SceneRenderer({
 
     const app = new Application();
     app
-      .init({ resizeTo: host, backgroundColor, antialias: true })
+      .init({ resizeTo: host, backgroundColor, backgroundAlpha, antialias: true })
       .then(() => {
         if (disposed) return;
         host.appendChild(app.canvas);
@@ -56,6 +58,13 @@ export function SceneRenderer({
         const handleLayer = new Container();
         app.stage.addChild(layer);
         app.stage.addChild(handleLayer);
+
+        if (backgroundAlpha < 1) {
+          const { width, height } = canvasSizeRef.current;
+          const frame = new Graphics().rect(0, 0, width, height).fill(0x000000);
+          layer.addChild(frame);
+        }
+
         app.stage.eventMode = "static";
         app.stage.hitArea = app.screen;
         app.stage.on("pointerdown", () => onSelectShape?.(null));
@@ -95,7 +104,7 @@ export function SceneRenderer({
       appRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [backgroundColor]);
+  }, [backgroundColor, backgroundAlpha]);
 
   useEffect(() => {
     const layer = layerRef.current;

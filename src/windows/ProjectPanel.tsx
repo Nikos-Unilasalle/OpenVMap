@@ -53,6 +53,7 @@ export function ProjectPanel() {
 
   return (
     <div className="project-panel">
+      <img src="/apex.png" alt="" className="project-logo" />
       <span className="project-name">{project.name}{filePath ? "" : " (unsaved)"}</span>
       <div className="project-panel-actions">
         <button onClick={handleNew}>New</button>

@@ -93,6 +93,7 @@ export function MainWindow() {
                 canvasWidth={project.canvasWidth}
                 canvasHeight={project.canvasHeight}
                 interactive
+                backgroundAlpha={0}
                 isPlaying={isPlaying}
                 selectedShapeId={selectedShapeId}
                 onSelectShape={selectShape}

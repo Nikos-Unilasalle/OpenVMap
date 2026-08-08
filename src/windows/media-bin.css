@@ -3,12 +3,12 @@
   display: flex;
   flex-direction: column;
   border: 2px dashed transparent;
-  border-radius: 4px;
+  border-radius: 6px;
   transition: border-color 0.15s;
 }
 
 .media-bin-content.drag-over {
-  border-color: #5b8def;
+  border-color: var(--accent);
 }
 
 .media-bin-actions {
@@ -19,13 +19,19 @@
 
 .media-bin-actions button {
   flex: 1;
-  background: #1c1c1c;
-  border: 1px solid #2a2a2a;
-  color: #ddd;
-  padding: 6px;
-  border-radius: 4px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  padding: 7px;
+  border-radius: 6px;
   cursor: pointer;
-  font-size: 12px;
+  font-size: 11px;
+  font-weight: 500;
+  transition: border-color 0.15s;
+}
+
+.media-bin-actions button:hover {
+  border-color: var(--accent);
 }
 
 .media-grid {
@@ -40,18 +46,23 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  background: #1a1a1a;
-  border: 1px solid #2a2a2a;
-  border-radius: 4px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
   padding: 6px;
+  transition: border-color 0.15s;
+}
+
+.media-card:hover {
+  border-color: var(--accent);
 }
 
 .media-thumb {
   width: 40px;
   height: 40px;
   flex-shrink: 0;
-  background: #000;
-  border-radius: 3px;
+  background: var(--bg-primary);
+  border-radius: 4px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -70,7 +81,7 @@
 
 .media-name {
   font-size: 12px;
-  color: #ccc;
+  color: var(--text-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -80,7 +91,7 @@
 .media-remove {
   background: transparent;
   border: none;
-  color: #777;
+  color: var(--text-tertiary);
   cursor: pointer;
   font-size: 14px;
   line-height: 1;
@@ -88,5 +99,5 @@
 }
 
 .media-remove:hover {
-  color: #e05c5c;
+  color: #ef4444;
 }
