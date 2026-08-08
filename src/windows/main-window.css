@@ -542,6 +542,26 @@
   letter-spacing: normal;
 }
 
+.color-presets {
+  display: flex;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.color-preset {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.color-preset.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
 .checkbox-label {
   display: flex;
   align-items: center;

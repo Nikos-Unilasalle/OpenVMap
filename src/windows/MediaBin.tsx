@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useProjectStore } from "../shared/store";
 import { pickCableFolder, pickMediaFiles } from "../shared/mediaImport";
+import "./media-bin.css";
 
 const TYPE_ICON: Record<string, string> = {
   image: "🖼",

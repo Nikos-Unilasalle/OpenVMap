@@ -1,8 +1,8 @@
-import { DragEvent, useEffect, useRef, useState } from "react";
+import { DragEvent, useCallback, useEffect, useRef, useState } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useProjectStore } from "../shared/store";
-import { Point, Scene } from "../shared/types";
+import { MediaAsset, Point, Scene } from "../shared/types";
 import { buildMediaAssets, getMediaAspectRatio } from "../shared/mediaImport";
 import { createRectForMedia } from "../shared/shapeFactory";
 import { clientToSceneCoords } from "../shared/renderer/fit";
@@ -16,8 +16,11 @@ interface UseCanvasMediaDropArgs {
   canvasHeight: number;
 }
 
+function isInside(rect: DOMRect | undefined, x: number, y: number): boolean {
+  return !!rect && x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+}
+
 export function useCanvasMediaDrop({ editingScene, canvasWidth, canvasHeight }: UseCanvasMediaDropArgs) {
-  const media = useProjectStore((s) => s.project.media);
   const addMedia = useProjectStore((s) => s.addMedia);
   const addShape = useProjectStore((s) => s.addShape);
   const addAudioTrack = useProjectStore((s) => s.addAudioTrack);
@@ -25,9 +28,15 @@ export function useCanvasMediaDrop({ editingScene, canvasWidth, canvasHeight }: 
 
   const mediaBinRef = useRef<HTMLDivElement>(null);
   const canvasHostRef = useRef<HTMLDivElement>(null);
-  const scaleFactorRef = useRef(1);
+  const scaleFactorRef = useRef(window.devicePixelRatio || 1);
   const [dragZone, setDragZone] = useState<DragZone>(null);
   const [dropError, setDropError] = useState<string | null>(null);
+
+  // The Tauri drop listener is registered once and never torn down, so it can
+  // never miss a drop. Anything it needs that changes per-render is read
+  // through this ref instead of through the effect's closure.
+  const latest = useRef({ editingScene, canvasWidth, canvasHeight });
+  latest.current = { editingScene, canvasWidth, canvasHeight };
 
   useEffect(() => {
     getCurrentWindow()
@@ -40,81 +49,82 @@ export function useCanvasMediaDrop({ editingScene, canvasWidth, canvasHeight }: 
       });
   }, []);
 
-  function resolveZone(x: number, y: number): DragZone {
-    const mediaRect = mediaBinRef.current?.getBoundingClientRect();
-    if (mediaRect && x >= mediaRect.left && x <= mediaRect.right && y >= mediaRect.top && y <= mediaRect.bottom) {
-      return "media";
-    }
-    const canvasRect = canvasHostRef.current?.getBoundingClientRect();
-    if (
-      canvasRect &&
-      x >= canvasRect.left &&
-      x <= canvasRect.right &&
-      y >= canvasRect.top &&
-      y <= canvasRect.bottom
-    ) {
-      return "canvas";
-    }
+  const resolveZone = useCallback((x: number, y: number): DragZone => {
+    if (isInside(mediaBinRef.current?.getBoundingClientRect(), x, y)) return "media";
+    if (isInside(canvasHostRef.current?.getBoundingClientRect(), x, y)) return "canvas";
     return null;
-  }
+  }, []);
 
-  async function placeMediaAt(mediaId: string, mediaType: string, scenePos: Point) {
-    if (!editingScene) return;
-    if (mediaType === "audio") {
-      addAudioTrack(editingScene.id, mediaId);
-      return;
-    }
-    const asset = media.find((m) => m.id === mediaId);
-    const aspectRatio = asset ? await getMediaAspectRatio(asset) : 16 / 9;
-    const ctx = { canvasWidth, canvasHeight, existingCount: editingScene.shapes.length };
-    const rect = createRectForMedia(ctx, mediaId, aspectRatio, scenePos);
-    addShape(editingScene.id, rect);
-    selectShape(rect.id);
-  }
+  const placeMediaAt = useCallback(
+    async (asset: MediaAsset, scenePos: Point) => {
+      const { editingScene: scene, canvasWidth: width, canvasHeight: height } = latest.current;
+      if (!scene) return;
+
+      if (asset.type === "audio") {
+        addAudioTrack(scene.id, asset.id);
+        return;
+      }
+
+      const aspectRatio = await getMediaAspectRatio(asset);
+      const ctx = { canvasWidth: width, canvasHeight: height, existingCount: scene.shapes.length };
+      const rect = createRectForMedia(ctx, asset.id, aspectRatio, scenePos);
+      addShape(scene.id, rect);
+      selectShape(rect.id);
+    },
+    [addAudioTrack, addShape, selectShape],
+  );
 
   useEffect(() => {
-    const unlistenPromise = getCurrentWebview().onDragDropEvent((event) => {
-      const scaleFactor = scaleFactorRef.current;
+    let unlisten: (() => void) | null = null;
+    let cancelled = false;
 
-      if (event.payload.type === "over") {
-        setDragZone(resolveZone(event.payload.position.x / scaleFactor, event.payload.position.y / scaleFactor));
-        return;
-      }
+    void getCurrentWebview()
+      .onDragDropEvent((event) => {
+        const scale = scaleFactorRef.current;
 
-      if (event.payload.type !== "drop") {
+        if (event.payload.type === "over") {
+          setDragZone(resolveZone(event.payload.position.x / scale, event.payload.position.y / scale));
+          return;
+        }
+
+        if (event.payload.type !== "drop") {
+          setDragZone(null);
+          return;
+        }
+
+        const x = event.payload.position.x / scale;
+        const y = event.payload.position.y / scale;
+        const zone = resolveZone(x, y);
         setDragZone(null);
-        return;
-      }
 
-      const x = event.payload.position.x / scaleFactor;
-      const y = event.payload.position.y / scaleFactor;
-      const zone = resolveZone(x, y);
-      setDragZone(null);
-
-      buildMediaAssets(event.payload.paths)
-        .then(async (assets) => {
-          for (const asset of assets) {
-            addMedia(asset);
-            if (zone === "canvas" && canvasHostRef.current) {
+        buildMediaAssets(event.payload.paths)
+          .then(async (assets) => {
+            setDropError(assets.length === 0 ? "Unsupported file type" : null);
+            for (const asset of assets) {
+              addMedia(asset);
+              if (zone !== "canvas" || !canvasHostRef.current) continue;
               const scenePos = clientToSceneCoords(
                 x,
                 y,
                 canvasHostRef.current.getBoundingClientRect(),
-                canvasWidth,
-                canvasHeight,
+                latest.current.canvasWidth,
+                latest.current.canvasHeight,
               );
-              await placeMediaAt(asset.id, asset.type, scenePos);
+              await placeMediaAt(asset, scenePos);
             }
-          }
-        })
-        .catch((err) => setDropError(String(err)));
-    });
+          })
+          .catch((err) => setDropError(String(err)));
+      })
+      .then((fn) => {
+        if (cancelled) fn();
+        else unlisten = fn;
+      });
 
     return () => {
-      void unlistenPromise.then((unlisten) => unlisten());
+      cancelled = true;
+      unlisten?.();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editingScene, canvasWidth, canvasHeight, media]);
+  }, [addMedia, placeMediaAt, resolveZone]);
 
   function handleCanvasDragOver(e: DragEvent<HTMLDivElement>) {
     if (e.dataTransfer.types.includes(MEDIA_DRAG_MIME)) e.preventDefault();
@@ -124,7 +134,7 @@ export function useCanvasMediaDrop({ editingScene, canvasWidth, canvasHeight }: 
     const mediaId = e.dataTransfer.getData(MEDIA_DRAG_MIME);
     if (!mediaId) return;
     e.preventDefault();
-    const asset = media.find((m) => m.id === mediaId);
+    const asset = useProjectStore.getState().project.media.find((m) => m.id === mediaId);
     if (!asset) return;
     const scenePos = clientToSceneCoords(
       e.clientX,
@@ -133,7 +143,7 @@ export function useCanvasMediaDrop({ editingScene, canvasWidth, canvasHeight }: 
       canvasWidth,
       canvasHeight,
     );
-    void placeMediaAt(asset.id, asset.type, scenePos);
+    void placeMediaAt(asset, scenePos);
   }
 
   return {
