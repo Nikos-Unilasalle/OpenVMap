@@ -6,6 +6,7 @@ import { RectShape } from "../shared/types";
 import { startBroadcasting } from "../shared/ipc";
 import { OutputPanel } from "./OutputPanel";
 import { MediaBin } from "./MediaBin";
+import { ProjectPanel } from "./ProjectPanel";
 import "./main-window.css";
 
 export function MainWindow() {
@@ -54,43 +55,46 @@ export function MainWindow() {
 
   return (
     <div className="main-window">
-      <aside className="panel media-bin">
-        <h2>Chutier</h2>
-        <MediaBin />
-      </aside>
+      <ProjectPanel />
+      <div className="main-window-body">
+        <aside className="panel media-bin">
+          <h2>Chutier</h2>
+          <MediaBin />
+        </aside>
 
-      <section className="panel scene-list">
-        <h2>Scenes</h2>
-        <ul>
-          {project.scenes.map((scene) => (
-            <li key={scene.id}>
-              <button
-                className={scene.id === project.activeSceneId ? "active" : ""}
-                onClick={() => setActiveScene(scene.id)}
-              >
-                {scene.name}
-              </button>
-            </li>
-          ))}
-        </ul>
-        <button onClick={handleAddScene}>+ Scene</button>
-      </section>
+        <section className="panel scene-list">
+          <h2>Scenes</h2>
+          <ul>
+            {project.scenes.map((scene) => (
+              <li key={scene.id}>
+                <button
+                  className={scene.id === project.activeSceneId ? "active" : ""}
+                  onClick={() => setActiveScene(scene.id)}
+                >
+                  {scene.name}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <button onClick={handleAddScene}>+ Scene</button>
+        </section>
 
-      <main className="panel scene-editor">
-        <h2>Scene editor</h2>
-        <div className="canvas-host">
-          <SceneRenderer scene={activeScene} mediaMap={mediaMap} resolveMediaUrl={(m) => m.filePath} />
-        </div>
-        <button disabled={!activeScene} onClick={handleAddDemoRect}>
-          + Rect (demo)
-        </button>
-      </main>
+        <main className="panel scene-editor">
+          <h2>Scene editor</h2>
+          <div className="canvas-host">
+            <SceneRenderer scene={activeScene} mediaMap={mediaMap} resolveMediaUrl={(m) => m.filePath} />
+          </div>
+          <button disabled={!activeScene} onClick={handleAddDemoRect}>
+            + Rect (demo)
+          </button>
+        </main>
 
-      <aside className="panel control-panel">
-        <h2>Control</h2>
-        <OutputPanel />
-        <p className="placeholder">Opacity / blend / transport — coming next</p>
-      </aside>
+        <aside className="panel control-panel">
+          <h2>Control</h2>
+          <OutputPanel />
+          <p className="placeholder">Opacity / blend / transport — coming next</p>
+        </aside>
+      </div>
     </div>
   );
 }

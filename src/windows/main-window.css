@@ -1,10 +1,51 @@
 .main-window {
-  display: grid;
-  grid-template-columns: 220px 200px 1fr 260px;
-  grid-template-rows: 100vh;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
   background: #111;
   color: #eee;
   font-family: system-ui, sans-serif;
+}
+
+.main-window-body {
+  display: grid;
+  grid-template-columns: 220px 200px 1fr 260px;
+  flex: 1;
+  min-height: 0;
+}
+
+.project-panel {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border-bottom: 1px solid #2a2a2a;
+}
+
+.project-name {
+  font-size: 13px;
+  color: #999;
+  flex: 1;
+}
+
+.project-panel-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.project-panel-actions button {
+  background: #1c1c1c;
+  border: 1px solid #2a2a2a;
+  color: #ddd;
+  padding: 5px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.project-panel .error {
+  color: #e05c5c;
+  font-size: 12px;
 }
 
 .panel {
