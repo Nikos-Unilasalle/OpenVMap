@@ -35,12 +35,13 @@ export async function listMonitors(): Promise<MonitorInfo[]> {
   }));
 }
 
-export async function openOutputWindow(monitor: MonitorInfo): Promise<void> {
+export async function openOutputWindow(monitor: MonitorInfo, fullscreen: boolean): Promise<void> {
   await invoke("open_output_window", {
     monitorX: monitor.x,
     monitorY: monitor.y,
     monitorWidth: monitor.width,
     monitorHeight: monitor.height,
+    fullscreen,
   });
 }
 
