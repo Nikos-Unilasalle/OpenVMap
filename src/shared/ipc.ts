@@ -15,6 +15,7 @@ export interface MonitorInfo {
 interface ScenePayload {
   project: Project;
   transition: TransitionState;
+  isPlaying: boolean;
 }
 
 const SCENE_UPDATE_EVENT = "scene:update";
@@ -49,13 +50,18 @@ export async function closeOutputWindow(): Promise<void> {
 
 function currentPayload(): ScenePayload {
   const state = useProjectStore.getState();
-  return { project: state.project, transition: state.transition };
+  return { project: state.project, transition: state.transition, isPlaying: state.isPlaying };
 }
 
 /** Call once from the main window: broadcasts store changes to the output window. */
 export function startBroadcasting(): () => void {
   const unsubscribeStore = useProjectStore.subscribe((state, prev) => {
-    if (state.project === prev.project && state.transition === prev.transition) return;
+    if (
+      state.project === prev.project &&
+      state.transition === prev.transition &&
+      state.isPlaying === prev.isPlaying
+    )
+      return;
     void emit(SCENE_UPDATE_EVENT, currentPayload());
   });
 
@@ -74,6 +80,7 @@ export function startReceiving(): () => void {
   const listenPromise = listen<ScenePayload>(SCENE_UPDATE_EVENT, (event) => {
     useProjectStore.getState().setProject(event.payload.project);
     useProjectStore.getState().setTransition(event.payload.transition);
+    useProjectStore.getState().setIsPlaying(event.payload.isPlaying);
   });
 
   void emit(OUTPUT_READY_EVENT);

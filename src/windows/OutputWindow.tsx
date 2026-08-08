@@ -2,10 +2,12 @@ import { useEffect, useMemo } from "react";
 import { useProjectStore } from "../shared/store";
 import { startReceiving } from "../shared/ipc";
 import { CrossfadeStage } from "./CrossfadeStage";
+import { OutputAudioPlayer } from "./OutputAudioPlayer";
 
 export function OutputWindow() {
   const project = useProjectStore((s) => s.project);
   const transition = useProjectStore((s) => s.transition);
+  const isPlaying = useProjectStore((s) => s.isPlaying);
 
   useEffect(() => startReceiving(), []);
 
@@ -34,7 +36,11 @@ export function OutputWindow() {
         mediaMap={mediaMap}
         canvasWidth={project.canvasWidth}
         canvasHeight={project.canvasHeight}
+        isPlaying={isPlaying}
       />
+      {liveScene && (
+        <OutputAudioPlayer tracks={liveScene.audioTracks} mediaMap={mediaMap} isPlaying={isPlaying} />
+      )}
     </div>
   );
 }

@@ -36,3 +36,8 @@ export function releaseMediaTexture(mediaId: string): void {
   texture.destroy(true);
   cache.delete(mediaId);
 }
+
+export function getVideoElement(mediaId: string): HTMLVideoElement | null {
+  const resource = (cache.get(mediaId)?.source as unknown as { resource?: unknown })?.resource;
+  return resource instanceof HTMLVideoElement ? resource : null;
+}

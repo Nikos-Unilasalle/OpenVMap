@@ -307,3 +307,82 @@
   font-size: 12px;
   margin-top: 8px;
 }
+
+.transport-control {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #2a2a2a;
+}
+
+.transport-control button {
+  background: #1c1c1c;
+  border: 1px solid #2a2a2a;
+  color: #ddd;
+  padding: 6px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.shape-appearance {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.shape-appearance input[type="range"] {
+  width: 100%;
+}
+
+.audio-mixer {
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #2a2a2a;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.audio-mixer-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  color: #999;
+}
+
+.audio-mixer-header select {
+  background: #1c1c1c;
+  border: 1px solid #2a2a2a;
+  color: #ddd;
+  padding: 4px;
+  border-radius: 4px;
+  font-size: 11px;
+}
+
+.audio-track {
+  display: grid;
+  grid-template-columns: 1fr 80px auto auto;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: #ccc;
+}
+
+.audio-track button {
+  background: #1c1c1c;
+  border: 1px solid #2a2a2a;
+  color: #ccc;
+  border-radius: 3px;
+  padding: 3px 6px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.audio-track button.muted {
+  border-color: #e05c5c;
+  color: #e05c5c;
+}

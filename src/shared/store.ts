@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { v4 as uuid } from "uuid";
 import {
-  BlendMode,
+  AudioTrack,
   MediaAsset,
   Project,
   Scene,
@@ -14,6 +14,7 @@ interface ProjectStore {
   project: Project;
   selectedShapeId: string | null;
   transition: TransitionState;
+  isPlaying: boolean;
 
   setProject: (project: Project) => void;
 
@@ -31,11 +32,15 @@ interface ProjectStore {
   removeShape: (sceneId: string, shapeId: string) => void;
   selectShape: (shapeId: string | null) => void;
 
-  setShapeOpacity: (sceneId: string, shapeId: string, opacity: number) => void;
-  setShapeBlendMode: (sceneId: string, shapeId: string, blendMode: BlendMode) => void;
+  addAudioTrack: (sceneId: string, mediaId: string) => void;
+  updateAudioTrack: (sceneId: string, trackId: string, patch: Partial<Pick<AudioTrack, "volume" | "muted">>) => void;
+  removeAudioTrack: (sceneId: string, trackId: string) => void;
 
   setTransition: (transition: TransitionState) => void;
   clearTransition: () => void;
+
+  setIsPlaying: (isPlaying: boolean) => void;
+  togglePlaying: () => void;
 }
 
 const emptyTransition: TransitionState = {
@@ -46,10 +51,22 @@ const emptyTransition: TransitionState = {
   easing: "easeInOut",
 };
 
+function mapScene(
+  project: Project,
+  sceneId: string,
+  fn: (scene: Scene) => Scene,
+): Project {
+  return {
+    ...project,
+    scenes: project.scenes.map((scene) => (scene.id === sceneId ? fn(scene) : scene)),
+  };
+}
+
 export const useProjectStore = create<ProjectStore>((set, get) => ({
   project: createEmptyProject("Untitled"),
   selectedShapeId: null,
   transition: emptyTransition,
+  isPlaying: true,
 
   setProject: (project) => set({ project }),
 
@@ -73,7 +90,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
         id,
         name,
         shapes: [],
-        audioTrackIds: [],
+        audioTracks: [],
         transitionDuration: 1,
         transitionEasing: "easeInOut",
       };
@@ -100,12 +117,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
 
   updateScene: (sceneId, patch) =>
     set((state) => ({
-      project: {
-        ...state.project,
-        scenes: state.project.scenes.map((scene) =>
-          scene.id === sceneId ? { ...scene, ...patch } : scene,
-        ),
-      },
+      project: mapScene(state.project, sceneId, (scene) => ({ ...scene, ...patch })),
     })),
 
   setActiveScene: (sceneId) =>
@@ -142,79 +154,61 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
 
   addShape: (sceneId, shape) =>
     set((state) => ({
-      project: {
-        ...state.project,
-        scenes: state.project.scenes.map((scene) =>
-          scene.id === sceneId ? { ...scene, shapes: [...scene.shapes, shape] } : scene,
-        ),
-      },
+      project: mapScene(state.project, sceneId, (scene) => ({
+        ...scene,
+        shapes: [...scene.shapes, shape],
+      })),
     })),
 
   updateShape: (sceneId, shapeId, patch) =>
     set((state) => ({
-      project: {
-        ...state.project,
-        scenes: state.project.scenes.map((scene) =>
-          scene.id !== sceneId
-            ? scene
-            : {
-                ...scene,
-                shapes: scene.shapes.map((shape) =>
-                  shape.id === shapeId ? ({ ...shape, ...patch } as Shape) : shape,
-                ),
-              },
+      project: mapScene(state.project, sceneId, (scene) => ({
+        ...scene,
+        shapes: scene.shapes.map((shape) =>
+          shape.id === shapeId ? ({ ...shape, ...patch } as Shape) : shape,
         ),
-      },
+      })),
     })),
 
   removeShape: (sceneId, shapeId) =>
     set((state) => ({
-      project: {
-        ...state.project,
-        scenes: state.project.scenes.map((scene) =>
-          scene.id !== sceneId
-            ? scene
-            : { ...scene, shapes: scene.shapes.filter((s) => s.id !== shapeId) },
-        ),
-      },
+      project: mapScene(state.project, sceneId, (scene) => ({
+        ...scene,
+        shapes: scene.shapes.filter((s) => s.id !== shapeId),
+      })),
     })),
 
   selectShape: (shapeId) => set({ selectedShapeId: shapeId }),
 
-  setShapeOpacity: (sceneId, shapeId, opacity) =>
+  addAudioTrack: (sceneId, mediaId) =>
     set((state) => ({
-      project: {
-        ...state.project,
-        scenes: state.project.scenes.map((scene) =>
-          scene.id !== sceneId
-            ? scene
-            : {
-                ...scene,
-                shapes: scene.shapes.map((shape) =>
-                  shape.id === shapeId ? { ...shape, opacity } : shape,
-                ),
-              },
-        ),
-      },
+      project: mapScene(state.project, sceneId, (scene) => ({
+        ...scene,
+        audioTracks: [...scene.audioTracks, { id: uuid(), mediaId, volume: 1, muted: false }],
+      })),
     })),
 
-  setShapeBlendMode: (sceneId, shapeId, blendMode) =>
+  updateAudioTrack: (sceneId, trackId, patch) =>
     set((state) => ({
-      project: {
-        ...state.project,
-        scenes: state.project.scenes.map((scene) =>
-          scene.id !== sceneId
-            ? scene
-            : {
-                ...scene,
-                shapes: scene.shapes.map((shape) =>
-                  shape.id === shapeId ? { ...shape, blendMode } : shape,
-                ),
-              },
+      project: mapScene(state.project, sceneId, (scene) => ({
+        ...scene,
+        audioTracks: scene.audioTracks.map((track) =>
+          track.id === trackId ? { ...track, ...patch } : track,
         ),
-      },
+      })),
+    })),
+
+  removeAudioTrack: (sceneId, trackId) =>
+    set((state) => ({
+      project: mapScene(state.project, sceneId, (scene) => ({
+        ...scene,
+        audioTracks: scene.audioTracks.filter((t) => t.id !== trackId),
+      })),
     })),
 
   setTransition: (transition) => set({ transition }),
   clearTransition: () => set({ transition: emptyTransition }),
+
+  setIsPlaying: (isPlaying) => set({ isPlaying }),
+  togglePlaying: () => set((state) => ({ isPlaying: !state.isPlaying })),
 }));

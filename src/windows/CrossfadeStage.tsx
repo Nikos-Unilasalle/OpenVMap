@@ -16,6 +16,7 @@ interface CrossfadeStageProps {
   mediaMap: Record<string, MediaAsset>;
   canvasWidth: number;
   canvasHeight: number;
+  isPlaying: boolean;
 }
 
 export function CrossfadeStage({
@@ -26,6 +27,7 @@ export function CrossfadeStage({
   mediaMap,
   canvasWidth,
   canvasHeight,
+  isPlaying,
 }: CrossfadeStageProps) {
   const isTransitioning = fromScene !== null;
   const [topOpacity, setTopOpacity] = useState(isTransitioning ? 0 : 1);
@@ -53,6 +55,7 @@ export function CrossfadeStage({
             resolveMediaUrl={resolveMediaUrl}
             canvasWidth={canvasWidth}
             canvasHeight={canvasHeight}
+            isPlaying={isPlaying}
           />
         </div>
       )}

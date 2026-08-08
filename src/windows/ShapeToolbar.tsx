@@ -2,6 +2,7 @@ import { useProjectStore } from "../shared/store";
 import { MediaAsset, Scene } from "../shared/types";
 import { addPointTo, createBezier, createCircle, createLine, createRect } from "../shared/shapeFactory";
 import { ShapeMediaBinding } from "./ShapeMediaBinding";
+import { ShapeAppearance } from "./ShapeAppearance";
 
 const TYPE_LABEL: Record<string, string> = {
   rect: "Rect",
@@ -82,6 +83,10 @@ export function ShapeToolbar({
 
       {selectedShape && (
         <div className="shape-toolbar-selected">
+          <ShapeAppearance
+            shape={selectedShape}
+            onUpdate={(patch) => updateShape(scene.id, selectedShape.id, patch)}
+          />
           {selectedShape.type === "line" ? (
             <label className="field-label">
               Color

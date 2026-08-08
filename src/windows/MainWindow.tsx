@@ -8,6 +8,8 @@ import { MediaBin } from "./MediaBin";
 import { ProjectPanel } from "./ProjectPanel";
 import { ShapeToolbar } from "./ShapeToolbar";
 import { SceneSettings } from "./SceneSettings";
+import { AudioMixer } from "./AudioMixer";
+import { TransportControl } from "./TransportControl";
 import "./main-window.css";
 
 export function MainWindow() {
@@ -18,6 +20,7 @@ export function MainWindow() {
   const updateShape = useProjectStore((s) => s.updateShape);
   const selectedShapeId = useProjectStore((s) => s.selectedShapeId);
   const selectShape = useProjectStore((s) => s.selectShape);
+  const isPlaying = useProjectStore((s) => s.isPlaying);
 
   const [editingSceneId, setEditingSceneId] = useState<string | null>(null);
 
@@ -90,6 +93,7 @@ export function MainWindow() {
                 canvasWidth={project.canvasWidth}
                 canvasHeight={project.canvasHeight}
                 interactive
+                isPlaying={isPlaying}
                 selectedShapeId={selectedShapeId}
                 onSelectShape={selectShape}
                 onUpdateShape={(shapeId, patch) => updateShape(editingScene.id, shapeId, patch)}
@@ -100,12 +104,14 @@ export function MainWindow() {
 
         <aside className="panel control-panel">
           <h2>Control</h2>
+          <TransportControl />
           {editingScene && (
             <>
               <SceneSettings
                 scene={editingScene}
                 onUpdate={(patch) => updateScene(editingScene.id, patch)}
               />
+              <AudioMixer scene={editingScene} media={project.media} />
               <ShapeToolbar
                 scene={editingScene}
                 media={project.media}

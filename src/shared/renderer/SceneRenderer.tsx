@@ -3,7 +3,7 @@ import { Application, Container, Texture } from "pixi.js";
 import { DEFAULT_CANVAS_HEIGHT, DEFAULT_CANVAS_WIDTH, MediaAsset, Scene, Shape } from "../types";
 import { buildShapeDisplay } from "./shapes";
 import { buildHandles } from "./handles";
-import { getCachedTexture, loadMediaTexture } from "./textures";
+import { getCachedTexture, getVideoElement, loadMediaTexture } from "./textures";
 
 interface SceneRendererProps {
   scene: Scene | null;
@@ -13,6 +13,7 @@ interface SceneRendererProps {
   canvasHeight?: number;
   backgroundColor?: number;
   interactive?: boolean;
+  isPlaying?: boolean;
   selectedShapeId?: string | null;
   onSelectShape?: (shapeId: string | null) => void;
   onUpdateShape?: (shapeId: string, patch: Partial<Shape>) => void;
@@ -26,6 +27,7 @@ export function SceneRenderer({
   canvasHeight = DEFAULT_CANVAS_HEIGHT,
   backgroundColor = 0x000000,
   interactive = false,
+  isPlaying = true,
   selectedShapeId = null,
   onSelectShape,
   onUpdateShape,
@@ -126,6 +128,19 @@ export function SceneRenderer({
       }
     }
   }, [scene, mediaMap, resolveMediaUrl, interactive, onSelectShape]);
+
+  useEffect(() => {
+    if (!scene) return;
+    for (const shape of scene.shapes) {
+      if (shape.type === "line" || !shape.mediaId) continue;
+      const media = mediaMap[shape.mediaId];
+      if (media?.type !== "video") continue;
+      const video = getVideoElement(media.id);
+      if (!video) continue;
+      if (isPlaying) void video.play().catch(() => {});
+      else video.pause();
+    }
+  }, [scene, mediaMap, isPlaying]);
 
   useEffect(() => {
     const app = appRef.current;

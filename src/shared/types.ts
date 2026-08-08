@@ -67,11 +67,18 @@ export interface MediaAsset {
 
 export type TransitionEasing = "linear" | "easeInOut";
 
+export interface AudioTrack {
+  id: string;
+  mediaId: string;
+  volume: number;
+  muted: boolean;
+}
+
 export interface Scene {
   id: string;
   name: string;
   shapes: Shape[];
-  audioTrackIds: string[];
+  audioTracks: AudioTrack[];
   transitionDuration: number;
   transitionEasing: TransitionEasing;
 }
