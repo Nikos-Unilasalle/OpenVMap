@@ -2,6 +2,7 @@ import { useEffect, useMemo } from "react";
 import { useProjectStore } from "../shared/store";
 import { SceneRenderer } from "../shared/renderer/SceneRenderer";
 import { startBroadcasting } from "../shared/ipc";
+import { resolveMediaUrl } from "../shared/mediaImport";
 import { OutputPanel } from "./OutputPanel";
 import { MediaBin } from "./MediaBin";
 import { ProjectPanel } from "./ProjectPanel";
@@ -65,7 +66,7 @@ export function MainWindow() {
               <SceneRenderer
                 scene={activeScene}
                 mediaMap={mediaMap}
-                resolveMediaUrl={(m) => m.filePath}
+                resolveMediaUrl={resolveMediaUrl}
                 canvasWidth={project.canvasWidth}
                 canvasHeight={project.canvasHeight}
                 interactive

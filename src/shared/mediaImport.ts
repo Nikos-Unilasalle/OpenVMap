@@ -90,6 +90,10 @@ export async function buildMediaAssets(paths: string[]): Promise<MediaAsset[]> {
   return assets;
 }
 
+export function resolveMediaUrl(media: MediaAsset): string {
+  return convertFileSrc(media.filePath);
+}
+
 export async function pickCableFolder(): Promise<MediaAsset | null> {
   const selection = await open({ directory: true, multiple: false });
   if (!selection || Array.isArray(selection)) return null;

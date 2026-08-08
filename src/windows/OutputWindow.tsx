@@ -2,6 +2,7 @@ import { useEffect, useMemo } from "react";
 import { useProjectStore } from "../shared/store";
 import { SceneRenderer } from "../shared/renderer/SceneRenderer";
 import { startReceiving } from "../shared/ipc";
+import { resolveMediaUrl } from "../shared/mediaImport";
 
 export function OutputWindow() {
   const project = useProjectStore((s) => s.project);
@@ -23,7 +24,7 @@ export function OutputWindow() {
       <SceneRenderer
         scene={activeScene}
         mediaMap={mediaMap}
-        resolveMediaUrl={(m) => m.filePath}
+        resolveMediaUrl={resolveMediaUrl}
         canvasWidth={project.canvasWidth}
         canvasHeight={project.canvasHeight}
       />
