@@ -42,7 +42,7 @@ function buildRect(shape: Extract<Shape, { type: "rect" }>, texture: Texture | n
     const box = boundingBox(shape.corners);
     return new Graphics().rect(box.x, box.y, box.width, box.height).fill(PLACEHOLDER_COLOR);
   }
-  const { positions, uvs, indices } = buildCornerPinMesh(shape.corners, shape.crop);
+  const { positions, uvs, indices } = buildCornerPinMesh(shape.corners, shape.edgeMidpoints, shape.crop);
   return new MeshSimple({ texture, vertices: positions, uvs, indices });
 }
 
@@ -80,7 +80,11 @@ function buildLine(shape: Extract<Shape, { type: "line" }>): Container {
   return g;
 }
 
-export function buildShapeDisplay(shape: Shape, texture: Texture | null): Container {
+export function buildShapeDisplay(
+  shape: Shape,
+  texture: Texture | null,
+  onSelect?: (shapeId: string) => void,
+): Container {
   let display: Container;
   switch (shape.type) {
     case "rect":
@@ -99,5 +103,15 @@ export function buildShapeDisplay(shape: Shape, texture: Texture | null): Contai
   display.alpha = shape.opacity;
   display.visible = shape.visible;
   display.blendMode = shape.blendMode;
+
+  if (onSelect) {
+    display.eventMode = "static";
+    display.cursor = "pointer";
+    display.on("pointerdown", (event) => {
+      event.stopPropagation();
+      onSelect(shape.id);
+    });
+  }
+
   return display;
 }

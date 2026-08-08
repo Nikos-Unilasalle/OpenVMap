@@ -20,7 +20,13 @@ export function OutputWindow() {
 
   return (
     <div style={{ width: "100vw", height: "100vh", background: "#000" }}>
-      <SceneRenderer scene={activeScene} mediaMap={mediaMap} resolveMediaUrl={(m) => m.filePath} />
+      <SceneRenderer
+        scene={activeScene}
+        mediaMap={mediaMap}
+        resolveMediaUrl={(m) => m.filePath}
+        canvasWidth={project.canvasWidth}
+        canvasHeight={project.canvasHeight}
+      />
     </div>
   );
 }

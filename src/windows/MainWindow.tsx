@@ -1,19 +1,20 @@
 import { useEffect, useMemo } from "react";
-import { v4 as uuid } from "uuid";
 import { useProjectStore } from "../shared/store";
 import { SceneRenderer } from "../shared/renderer/SceneRenderer";
-import { RectShape } from "../shared/types";
 import { startBroadcasting } from "../shared/ipc";
 import { OutputPanel } from "./OutputPanel";
 import { MediaBin } from "./MediaBin";
 import { ProjectPanel } from "./ProjectPanel";
+import { ShapeToolbar } from "./ShapeToolbar";
 import "./main-window.css";
 
 export function MainWindow() {
   const project = useProjectStore((s) => s.project);
   const addScene = useProjectStore((s) => s.addScene);
   const setActiveScene = useProjectStore((s) => s.setActiveScene);
-  const addShape = useProjectStore((s) => s.addShape);
+  const updateShape = useProjectStore((s) => s.updateShape);
+  const selectedShapeId = useProjectStore((s) => s.selectedShapeId);
+  const selectShape = useProjectStore((s) => s.selectShape);
 
   useEffect(() => startBroadcasting(), []);
 
@@ -29,28 +30,6 @@ export function MainWindow() {
 
   function handleAddScene() {
     addScene(`Scene ${project.scenes.length + 1}`);
-  }
-
-  function handleAddDemoRect() {
-    if (!activeScene) return;
-    const shape: RectShape = {
-      id: uuid(),
-      name: "Rect",
-      type: "rect",
-      mediaId: null,
-      opacity: 1,
-      blendMode: "normal",
-      visible: true,
-      crop: { x: 0, y: 0, width: 1, height: 1 },
-      corners: [
-        { x: 100, y: 100 },
-        { x: 400, y: 100 },
-        { x: 400, y: 300 },
-        { x: 100, y: 300 },
-      ],
-      edgeMidpoints: {},
-    };
-    addShape(activeScene.id, shape);
   }
 
   return (
@@ -82,17 +61,34 @@ export function MainWindow() {
         <main className="panel scene-editor">
           <h2>Scene editor</h2>
           <div className="canvas-host">
-            <SceneRenderer scene={activeScene} mediaMap={mediaMap} resolveMediaUrl={(m) => m.filePath} />
+            {activeScene && (
+              <SceneRenderer
+                scene={activeScene}
+                mediaMap={mediaMap}
+                resolveMediaUrl={(m) => m.filePath}
+                canvasWidth={project.canvasWidth}
+                canvasHeight={project.canvasHeight}
+                interactive
+                selectedShapeId={selectedShapeId}
+                onSelectShape={selectShape}
+                onUpdateShape={(shapeId, patch) => updateShape(activeScene.id, shapeId, patch)}
+              />
+            )}
           </div>
-          <button disabled={!activeScene} onClick={handleAddDemoRect}>
-            + Rect (demo)
-          </button>
         </main>
 
         <aside className="panel control-panel">
           <h2>Control</h2>
+          {activeScene && (
+            <ShapeToolbar
+              scene={activeScene}
+              canvasWidth={project.canvasWidth}
+              canvasHeight={project.canvasHeight}
+              selectedShapeId={selectedShapeId}
+              onSelectShape={selectShape}
+            />
+          )}
           <OutputPanel />
-          <p className="placeholder">Opacity / blend / transport — coming next</p>
         </aside>
       </div>
     </div>

@@ -1,4 +1,4 @@
-import { Point } from "../types";
+import { Point, RectShape } from "../types";
 
 const GRID_SIZE = 16;
 
@@ -6,10 +6,25 @@ function lerp(a: Point, b: Point, t: number): Point {
   return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
 }
 
-function bilinear(tl: Point, tr: Point, br: Point, bl: Point, u: number, v: number): Point {
-  const top = lerp(tl, tr, u);
-  const bottom = lerp(bl, br, u);
-  return lerp(top, bottom, v);
+function quadraticBezier(p0: Point, control: Point, p2: Point, t: number): Point {
+  const mt = 1 - t;
+  return {
+    x: mt * mt * p0.x + 2 * mt * t * control.x + t * t * p2.x,
+    y: mt * mt * p0.y + 2 * mt * t * control.y + t * t * p2.y,
+  };
+}
+
+/** Derives a bezier control point so the curve passes exactly through `mid` at t=0.5. */
+function controlFromMidpoint(p0: Point, p2: Point, mid: Point): Point {
+  return {
+    x: 2 * mid.x - 0.5 * (p0.x + p2.x),
+    y: 2 * mid.y - 0.5 * (p0.y + p2.y),
+  };
+}
+
+function edgePoint(p0: Point, p2: Point, mid: Point | undefined, t: number): Point {
+  if (!mid) return lerp(p0, p2, t);
+  return quadraticBezier(p0, controlFromMidpoint(p0, p2, mid), p2, t);
 }
 
 export interface WarpMeshData {
@@ -19,11 +34,13 @@ export interface WarpMeshData {
 }
 
 /**
- * Builds a subdivided grid mesh warped by bilinear interpolation of 4 corners.
- * Approximates perspective corner-pin without a true homography.
+ * Coons patch: interpolates a grid across 4 corners, with each edge optionally
+ * bowed through a user-dragged midpoint. Reduces to plain bilinear when no
+ * midpoints are set.
  */
 export function buildCornerPinMesh(
   corners: [Point, Point, Point, Point],
+  edgeMidpoints: RectShape["edgeMidpoints"],
   crop: { x: number; y: number; width: number; height: number },
 ): WarpMeshData {
   const [tl, tr, br, bl] = corners;
@@ -38,9 +55,22 @@ export function buildCornerPinMesh(
     const v = row / rows;
     for (let col = 0; col <= cols; col++) {
       const u = col / cols;
-      const p = bilinear(tl, tr, br, bl, u, v);
-      positions[vi * 2] = p.x;
-      positions[vi * 2 + 1] = p.y;
+
+      const top = edgePoint(tl, tr, edgeMidpoints.top, u);
+      const bottom = edgePoint(bl, br, edgeMidpoints.bottom, u);
+      const left = edgePoint(tl, bl, edgeMidpoints.left, v);
+      const right = edgePoint(tr, br, edgeMidpoints.right, v);
+
+      const bx =
+        (1 - u) * (1 - v) * tl.x + u * (1 - v) * tr.x + (1 - u) * v * bl.x + u * v * br.x;
+      const by =
+        (1 - u) * (1 - v) * tl.y + u * (1 - v) * tr.y + (1 - u) * v * bl.y + u * v * br.y;
+
+      const x = (1 - v) * top.x + v * bottom.x + (1 - u) * left.x + u * right.x - bx;
+      const y = (1 - v) * top.y + v * bottom.y + (1 - u) * left.y + u * right.y - by;
+
+      positions[vi * 2] = x;
+      positions[vi * 2 + 1] = y;
       uvs[vi * 2] = crop.x + u * crop.width;
       uvs[vi * 2 + 1] = crop.y + v * crop.height;
       vi++;

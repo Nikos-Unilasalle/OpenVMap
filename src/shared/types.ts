@@ -74,10 +74,15 @@ export interface Scene {
 export interface Project {
   version: 1;
   name: string;
+  canvasWidth: number;
+  canvasHeight: number;
   scenes: Scene[];
   media: MediaAsset[];
   activeSceneId: string | null;
 }
+
+export const DEFAULT_CANVAS_WIDTH = 1920;
+export const DEFAULT_CANVAS_HEIGHT = 1080;
 
 export interface TransitionState {
   fromSceneId: string | null;
@@ -90,6 +95,8 @@ export function createEmptyProject(name: string): Project {
   return {
     version: 1,
     name,
+    canvasWidth: DEFAULT_CANVAS_WIDTH,
+    canvasHeight: DEFAULT_CANVAS_HEIGHT,
     scenes: [],
     media: [],
     activeSceneId: null,

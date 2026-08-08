@@ -1,21 +1,42 @@
 import { useEffect, useRef } from "react";
 import { Application, Container, Texture } from "pixi.js";
-import { MediaAsset, Scene, Shape } from "../types";
+import { DEFAULT_CANVAS_HEIGHT, DEFAULT_CANVAS_WIDTH, MediaAsset, Scene, Shape } from "../types";
 import { buildShapeDisplay } from "./shapes";
+import { buildHandles } from "./handles";
 import { getCachedTexture, loadMediaTexture } from "./textures";
 
 interface SceneRendererProps {
   scene: Scene | null;
   mediaMap: Record<string, MediaAsset>;
   resolveMediaUrl: (media: MediaAsset) => string;
+  canvasWidth?: number;
+  canvasHeight?: number;
   backgroundColor?: number;
+  interactive?: boolean;
+  selectedShapeId?: string | null;
+  onSelectShape?: (shapeId: string | null) => void;
+  onUpdateShape?: (shapeId: string, patch: Partial<Shape>) => void;
 }
 
-export function SceneRenderer({ scene, mediaMap, resolveMediaUrl, backgroundColor = 0x000000 }: SceneRendererProps) {
+export function SceneRenderer({
+  scene,
+  mediaMap,
+  resolveMediaUrl,
+  canvasWidth = DEFAULT_CANVAS_WIDTH,
+  canvasHeight = DEFAULT_CANVAS_HEIGHT,
+  backgroundColor = 0x000000,
+  interactive = false,
+  selectedShapeId = null,
+  onSelectShape,
+  onUpdateShape,
+}: SceneRendererProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const appRef = useRef<Application | null>(null);
   const layerRef = useRef<Container | null>(null);
+  const handleLayerRef = useRef<Container | null>(null);
   const displaysRef = useRef<Map<string, { shape: Shape; display: Container }>>(new Map());
+  const canvasSizeRef = useRef({ width: canvasWidth, height: canvasHeight });
+  canvasSizeRef.current = { width: canvasWidth, height: canvasHeight };
 
   useEffect(() => {
     const host = hostRef.current;
@@ -28,9 +49,31 @@ export function SceneRenderer({ scene, mediaMap, resolveMediaUrl, backgroundColo
       .then(() => {
         if (disposed) return;
         host.appendChild(app.canvas);
+
         const layer = new Container();
+        const handleLayer = new Container();
         app.stage.addChild(layer);
+        app.stage.addChild(handleLayer);
+        app.stage.eventMode = "static";
+        app.stage.hitArea = app.screen;
+        app.stage.on("pointerdown", () => onSelectShape?.(null));
+
+        function fitLayer() {
+          const { width, height } = canvasSizeRef.current;
+          const scale = Math.min(app.renderer.width / width, app.renderer.height / height);
+          layer.scale.set(scale);
+          handleLayer.scale.set(scale);
+          const x = (app.renderer.width - width * scale) / 2;
+          const y = (app.renderer.height - height * scale) / 2;
+          layer.position.set(x, y);
+          handleLayer.position.set(x, y);
+        }
+
+        app.renderer.on("resize", fitLayer);
+        fitLayer();
+
         layerRef.current = layer;
+        handleLayerRef.current = handleLayer;
         appRef.current = app;
       })
       .catch((err) => console.error("Pixi init failed", err));
@@ -38,10 +81,12 @@ export function SceneRenderer({ scene, mediaMap, resolveMediaUrl, backgroundColo
     return () => {
       disposed = true;
       layerRef.current = null;
+      handleLayerRef.current = null;
       displaysRef.current.clear();
       appRef.current?.destroy(true, { children: true, texture: true });
       appRef.current = null;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [backgroundColor]);
 
   useEffect(() => {
@@ -62,7 +107,7 @@ export function SceneRenderer({ scene, mediaMap, resolveMediaUrl, backgroundColo
 
       const media = shape.mediaId ? mediaMap[shape.mediaId] : null;
       const texture = media ? getCachedTexture(media.id) : null;
-      const display = buildShapeDisplay(shape, texture);
+      const display = buildShapeDisplay(shape, texture, interactive ? onSelectShape : undefined);
       layer.addChild(display);
       displaysRef.current.set(shape.id, { shape, display });
 
@@ -80,7 +125,23 @@ export function SceneRenderer({ scene, mediaMap, resolveMediaUrl, backgroundColo
         displaysRef.current.delete(id);
       }
     }
-  }, [scene, mediaMap, resolveMediaUrl]);
+  }, [scene, mediaMap, resolveMediaUrl, interactive, onSelectShape]);
+
+  useEffect(() => {
+    const app = appRef.current;
+    const layer = layerRef.current;
+    const handleLayer = handleLayerRef.current;
+    if (!app || !layer || !handleLayer) return;
+
+    handleLayer.removeChildren().forEach((child) => child.destroy({ children: true }));
+
+    if (!interactive || !onUpdateShape || !selectedShapeId || !scene) return;
+    const shape = scene.shapes.find((s) => s.id === selectedShapeId);
+    if (!shape) return;
+
+    const handles = buildHandles(shape, app, layer, (patch) => onUpdateShape(shape.id, patch));
+    handleLayer.addChild(handles);
+  });
 
   function refreshShapeTexture(shapeId: string, texture: Texture) {
     const layer = layerRef.current;
@@ -88,7 +149,7 @@ export function SceneRenderer({ scene, mediaMap, resolveMediaUrl, backgroundColo
     if (!layer || !entry) return;
     layer.removeChild(entry.display);
     entry.display.destroy({ children: true });
-    const display = buildShapeDisplay(entry.shape, texture);
+    const display = buildShapeDisplay(entry.shape, texture, interactive ? onSelectShape : undefined);
     layer.addChild(display);
     displaysRef.current.set(shapeId, { shape: entry.shape, display });
   }

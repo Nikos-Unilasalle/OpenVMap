@@ -48,6 +48,63 @@
   font-size: 12px;
 }
 
+.shape-toolbar {
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #2a2a2a;
+}
+
+.shape-toolbar-add {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.shape-toolbar-add button,
+.shape-toolbar-selected button {
+  background: #1c1c1c;
+  border: 1px solid #2a2a2a;
+  color: #ddd;
+  padding: 6px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.shape-list {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 160px;
+  overflow: auto;
+}
+
+.shape-list button {
+  width: 100%;
+  text-align: left;
+  background: #1a1a1a;
+  border: 1px solid #2a2a2a;
+  color: #ccc;
+  padding: 6px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.shape-list button.active {
+  border-color: #5b8def;
+  color: #fff;
+}
+
+.shape-toolbar-selected {
+  display: flex;
+  gap: 6px;
+}
+
 .panel {
   border-right: 1px solid #2a2a2a;
   padding: 12px;
