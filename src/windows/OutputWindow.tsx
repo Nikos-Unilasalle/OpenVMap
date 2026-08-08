@@ -1,9 +1,12 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useProjectStore } from "../shared/store";
 import { SceneRenderer } from "../shared/renderer/SceneRenderer";
+import { startReceiving } from "../shared/ipc";
 
 export function OutputWindow() {
   const project = useProjectStore((s) => s.project);
+
+  useEffect(() => startReceiving(), []);
 
   const activeScene = useMemo(
     () => project.scenes.find((s) => s.id === project.activeSceneId) ?? null,

@@ -64,3 +64,36 @@
   border: 1px solid #2a2a2a;
   min-height: 0;
 }
+
+.output-panel {
+  border: 1px solid #2a2a2a;
+  border-radius: 4px;
+  padding: 10px;
+  margin-bottom: 16px;
+}
+
+.output-panel h3 {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: #999;
+}
+
+.output-panel select {
+  width: 100%;
+  margin-bottom: 8px;
+  background: #1c1c1c;
+  color: #ddd;
+  border: 1px solid #2a2a2a;
+  padding: 4px;
+}
+
+.output-panel-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.output-panel .error {
+  color: #e05c5c;
+  font-size: 12px;
+  margin-top: 8px;
+}

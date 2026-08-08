@@ -1,8 +1,10 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { v4 as uuid } from "uuid";
 import { useProjectStore } from "../shared/store";
 import { SceneRenderer } from "../shared/renderer/SceneRenderer";
 import { RectShape } from "../shared/types";
+import { startBroadcasting } from "../shared/ipc";
+import { OutputPanel } from "./OutputPanel";
 import "./main-window.css";
 
 export function MainWindow() {
@@ -10,6 +12,8 @@ export function MainWindow() {
   const addScene = useProjectStore((s) => s.addScene);
   const setActiveScene = useProjectStore((s) => s.setActiveScene);
   const addShape = useProjectStore((s) => s.addShape);
+
+  useEffect(() => startBroadcasting(), []);
 
   const activeScene = useMemo(
     () => project.scenes.find((s) => s.id === project.activeSceneId) ?? null,
@@ -83,6 +87,7 @@ export function MainWindow() {
 
       <aside className="panel control-panel">
         <h2>Control</h2>
+        <OutputPanel />
         <p className="placeholder">Opacity / blend / transport — coming next</p>
       </aside>
     </div>
