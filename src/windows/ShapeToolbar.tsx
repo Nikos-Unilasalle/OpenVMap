@@ -3,6 +3,8 @@ import { MediaAsset, Scene } from "../shared/types";
 import { addPointTo, createBezier, createCircle, createLine, createRect } from "../shared/shapeFactory";
 import { ShapeMediaBinding } from "./ShapeMediaBinding";
 import { ShapeAppearance } from "./ShapeAppearance";
+import { ShapeOutline } from "./ShapeOutline";
+import { ColorField } from "./ColorField";
 
 const TYPE_LABEL: Record<string, string> = {
   rect: "Rect",
@@ -88,20 +90,23 @@ export function ShapeToolbar({
             onUpdate={(patch) => updateShape(scene.id, selectedShape.id, patch)}
           />
           {selectedShape.type === "line" ? (
-            <label className="field-label">
-              Color
-              <input
-                type="color"
-                value={selectedShape.color}
-                onChange={(e) => updateShape(scene.id, selectedShape.id, { color: e.target.value })}
-              />
-            </label>
-          ) : (
-            <ShapeMediaBinding
-              shape={selectedShape}
-              media={media}
-              onUpdate={(patch) => updateShape(scene.id, selectedShape.id, patch)}
+            <ColorField
+              label="Color"
+              value={selectedShape.color}
+              onChange={(color) => updateShape(scene.id, selectedShape.id, { color })}
             />
+          ) : (
+            <>
+              <ShapeMediaBinding
+                shape={selectedShape}
+                media={media}
+                onUpdate={(patch) => updateShape(scene.id, selectedShape.id, patch)}
+              />
+              <ShapeOutline
+                shape={selectedShape}
+                onUpdate={(patch) => updateShape(scene.id, selectedShape.id, patch)}
+              />
+            </>
           )}
           <div className="shape-toolbar-selected-actions">
             {(selectedShape.type === "bezier" || selectedShape.type === "line") && (

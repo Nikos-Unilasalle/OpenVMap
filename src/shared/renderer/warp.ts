@@ -89,3 +89,21 @@ export function buildCornerPinMesh(
 
   return { positions, uvs, indices: Uint32Array.from(indices) };
 }
+
+/** Traces the warped boundary (following curved edges) as a closed polygon, for drawing an outline. */
+export function buildWarpedPerimeter(
+  corners: [Point, Point, Point, Point],
+  edgeMidpoints: RectShape["edgeMidpoints"],
+  segments = GRID_SIZE,
+): Point[] {
+  const [tl, tr, br, bl] = corners;
+  const points: Point[] = [];
+
+  for (let i = 0; i <= segments; i++) points.push(edgePoint(tl, tr, edgeMidpoints.top, i / segments));
+  for (let i = 1; i <= segments; i++) points.push(edgePoint(tr, br, edgeMidpoints.right, i / segments));
+  for (let i = 1; i <= segments; i++)
+    points.push(edgePoint(bl, br, edgeMidpoints.bottom, 1 - i / segments));
+  for (let i = 1; i < segments; i++) points.push(edgePoint(tl, bl, edgeMidpoints.left, 1 - i / segments));
+
+  return points;
+}

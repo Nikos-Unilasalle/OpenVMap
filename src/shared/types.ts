@@ -25,20 +25,26 @@ interface MediaBinding {
   crop: Crop;
 }
 
-export interface RectShape extends ShapeCommon, MediaBinding {
+interface Outline {
+  strokeEnabled: boolean;
+  strokeColor: string;
+  strokeWidth: number;
+}
+
+export interface RectShape extends ShapeCommon, MediaBinding, Outline {
   type: "rect";
   corners: [Point, Point, Point, Point];
   edgeMidpoints: Partial<Record<"top" | "right" | "bottom" | "left", Point>>;
 }
 
-export interface CircleShape extends ShapeCommon, MediaBinding {
+export interface CircleShape extends ShapeCommon, MediaBinding, Outline {
   type: "circle";
   center: Point;
   radiusX: number;
   radiusY: number;
 }
 
-export interface BezierShape extends ShapeCommon, MediaBinding {
+export interface BezierShape extends ShapeCommon, MediaBinding, Outline {
   type: "bezier";
   points: Point[];
   closed: boolean;

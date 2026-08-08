@@ -1,15 +1,23 @@
 import { Container, Graphics, MeshSimple, Sprite, Texture } from "pixi.js";
-import { Crop, Shape } from "../types";
-import { buildCornerPinMesh } from "./warp";
+import { Crop, Point, Shape } from "../types";
+import { buildCornerPinMesh, buildWarpedPerimeter } from "./warp";
 
 const PLACEHOLDER_COLOR = 0x333333;
 
-function boundingBox(points: { x: number; y: number }[]) {
+function boundingBox(points: Point[]) {
   const xs = points.map((p) => p.x);
   const ys = points.map((p) => p.y);
   const x = Math.min(...xs);
   const y = Math.min(...ys);
   return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
+}
+
+function tracePath(g: Graphics, points: Point[], closed: boolean): void {
+  const [first, ...rest] = points;
+  if (!first) return;
+  g.moveTo(first.x, first.y);
+  for (const p of rest) g.lineTo(p.x, p.y);
+  if (closed) g.closePath();
 }
 
 function texturedSpriteWithMask(
@@ -38,15 +46,29 @@ function texturedSpriteWithMask(
 }
 
 function buildRect(shape: Extract<Shape, { type: "rect" }>, texture: Texture | null): Container {
-  if (!texture) {
+  const outer = new Container();
+
+  if (texture) {
+    const { positions, uvs, indices } = buildCornerPinMesh(shape.corners, shape.edgeMidpoints, shape.crop);
+    outer.addChild(new MeshSimple({ texture, vertices: positions, uvs, indices }));
+  } else {
     const box = boundingBox(shape.corners);
-    return new Graphics().rect(box.x, box.y, box.width, box.height).fill(PLACEHOLDER_COLOR);
+    outer.addChild(new Graphics().rect(box.x, box.y, box.width, box.height).fill(PLACEHOLDER_COLOR));
   }
-  const { positions, uvs, indices } = buildCornerPinMesh(shape.corners, shape.edgeMidpoints, shape.crop);
-  return new MeshSimple({ texture, vertices: positions, uvs, indices });
+
+  if (shape.strokeEnabled) {
+    const perimeter = buildWarpedPerimeter(shape.corners, shape.edgeMidpoints);
+    const outline = new Graphics();
+    tracePath(outline, perimeter, true);
+    outline.stroke({ width: shape.strokeWidth, color: shape.strokeColor });
+    outer.addChild(outline);
+  }
+
+  return outer;
 }
 
 function buildCircle(shape: Extract<Shape, { type: "circle" }>, texture: Texture | null): Container {
+  const outer = new Container();
   const bounds = {
     x: shape.center.x - shape.radiusX,
     y: shape.center.y - shape.radiusY,
@@ -56,26 +78,39 @@ function buildCircle(shape: Extract<Shape, { type: "circle" }>, texture: Texture
   const mask = new Graphics()
     .ellipse(shape.center.x, shape.center.y, shape.radiusX, shape.radiusY)
     .fill(0xffffff);
-  return texturedSpriteWithMask(texture, bounds, shape.crop, mask);
+  outer.addChild(texturedSpriteWithMask(texture, bounds, shape.crop, mask));
+
+  if (shape.strokeEnabled) {
+    const outline = new Graphics()
+      .ellipse(shape.center.x, shape.center.y, shape.radiusX, shape.radiusY)
+      .stroke({ width: shape.strokeWidth, color: shape.strokeColor });
+    outer.addChild(outline);
+  }
+
+  return outer;
 }
 
 function buildBezier(shape: Extract<Shape, { type: "bezier" }>, texture: Texture | null): Container {
+  const outer = new Container();
   const bounds = boundingBox(shape.points);
   const mask = new Graphics();
-  const [first, ...rest] = shape.points;
-  mask.moveTo(first.x, first.y);
-  for (const p of rest) mask.lineTo(p.x, p.y);
-  if (shape.closed) mask.closePath();
+  tracePath(mask, shape.points, shape.closed);
   mask.fill(0xffffff);
-  return texturedSpriteWithMask(texture, bounds, shape.crop, mask);
+  outer.addChild(texturedSpriteWithMask(texture, bounds, shape.crop, mask));
+
+  if (shape.strokeEnabled) {
+    const outline = new Graphics();
+    tracePath(outline, shape.points, shape.closed);
+    outline.stroke({ width: shape.strokeWidth, color: shape.strokeColor });
+    outer.addChild(outline);
+  }
+
+  return outer;
 }
 
 function buildLine(shape: Extract<Shape, { type: "line" }>): Container {
   const g = new Graphics();
-  const [first, ...rest] = shape.points;
-  if (!first) return g;
-  g.moveTo(first.x, first.y);
-  for (const p of rest) g.lineTo(p.x, p.y);
+  tracePath(g, shape.points, false);
   g.stroke({ width: shape.strokeWidth, color: shape.color });
   return g;
 }

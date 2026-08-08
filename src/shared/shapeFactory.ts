@@ -24,6 +24,9 @@ function mediaBoundFields(name: string, ctx: FactoryContext) {
     ...commonFields(name, ctx),
     mediaId: null,
     crop: DEFAULT_CROP,
+    strokeEnabled: false,
+    strokeColor: "#ffffff",
+    strokeWidth: 3,
   };
 }
 
