@@ -3,7 +3,7 @@ import { Application, Container, Texture } from "pixi.js";
 import { DEFAULT_CANVAS_HEIGHT, DEFAULT_CANVAS_WIDTH, MediaAsset, Scene, Shape } from "../types";
 import { buildShapeDisplay } from "./shapes";
 import { buildHandles } from "./handles";
-import { getCachedTexture, getVideoElement, loadMediaTexture } from "./textures";
+import { getCachedTexture, getLiveCanvasMediaIds, getVideoElement, loadMediaTexture } from "./textures";
 
 interface SceneRendererProps {
   scene: Scene | null;
@@ -73,6 +73,12 @@ export function SceneRenderer({
 
         app.renderer.on("resize", fitLayer);
         fitLayer();
+
+        app.ticker.add(() => {
+          for (const mediaId of getLiveCanvasMediaIds()) {
+            getCachedTexture(mediaId)?.source.update();
+          }
+        });
 
         layerRef.current = layer;
         handleLayerRef.current = handleLayer;

@@ -58,7 +58,9 @@ export function MediaBin() {
     <div className={`media-bin-content${isDragOver ? " drag-over" : ""}`}>
       <div className="media-bin-actions">
         <button onClick={handleImportFiles}>+ Import</button>
-        <button onClick={handleImportCable}>+ cable.gl</button>
+        <button onClick={handleImportCable} title="Runs the exported patch's JS directly in this app — only import cable.gl exports you trust">
+          + cable.gl
+        </button>
       </div>
       {error && <p className="error">{error}</p>}
       <div className="media-grid">
