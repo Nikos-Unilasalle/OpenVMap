@@ -92,8 +92,9 @@ export const DEFAULT_CANVAS_HEIGHT = 1080;
 export interface TransitionState {
   fromSceneId: string | null;
   toSceneId: string | null;
-  progress: number;
   startedAt: number | null;
+  durationMs: number;
+  easing: TransitionEasing;
 }
 
 export function createEmptyProject(name: string): Project {

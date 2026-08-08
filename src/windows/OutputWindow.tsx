@@ -1,18 +1,23 @@
 import { useEffect, useMemo } from "react";
 import { useProjectStore } from "../shared/store";
-import { SceneRenderer } from "../shared/renderer/SceneRenderer";
 import { startReceiving } from "../shared/ipc";
-import { resolveMediaUrl } from "../shared/mediaImport";
+import { CrossfadeStage } from "./CrossfadeStage";
 
 export function OutputWindow() {
   const project = useProjectStore((s) => s.project);
+  const transition = useProjectStore((s) => s.transition);
 
   useEffect(() => startReceiving(), []);
 
-  const activeScene = useMemo(
+  const liveScene = useMemo(
     () => project.scenes.find((s) => s.id === project.activeSceneId) ?? null,
     [project.scenes, project.activeSceneId],
   );
+
+  const fromScene = useMemo(() => {
+    if (transition.toSceneId !== project.activeSceneId || !transition.fromSceneId) return null;
+    return project.scenes.find((s) => s.id === transition.fromSceneId) ?? null;
+  }, [project.scenes, project.activeSceneId, transition]);
 
   const mediaMap = useMemo(
     () => Object.fromEntries(project.media.map((m) => [m.id, m])),
@@ -21,10 +26,12 @@ export function OutputWindow() {
 
   return (
     <div style={{ width: "100vw", height: "100vh", background: "#000" }}>
-      <SceneRenderer
-        scene={activeScene}
+      <CrossfadeStage
+        liveScene={liveScene}
+        fromScene={fromScene}
+        durationMs={transition.durationMs}
+        easing={transition.easing}
         mediaMap={mediaMap}
-        resolveMediaUrl={resolveMediaUrl}
         canvasWidth={project.canvasWidth}
         canvasHeight={project.canvasHeight}
       />

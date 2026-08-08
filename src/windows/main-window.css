@@ -48,10 +48,23 @@
   font-size: 12px;
 }
 
-.shape-toolbar {
+.shape-toolbar,
+.scene-settings {
   margin-bottom: 16px;
   padding-bottom: 12px;
   border-bottom: 1px solid #2a2a2a;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.scene-settings input[type="text"] {
+  background: #1c1c1c;
+  border: 1px solid #2a2a2a;
+  color: #ddd;
+  padding: 5px;
+  border-radius: 4px;
+  font-size: 12px;
 }
 
 .shape-toolbar-add {
@@ -215,6 +228,38 @@
 .scene-list button.active {
   border-color: #5b8def;
   color: #fff;
+}
+
+.scene-row {
+  display: flex;
+  gap: 4px;
+}
+
+.scene-row button:first-child {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.go-live-btn {
+  width: auto !important;
+  flex-shrink: 0;
+  padding: 8px 10px !important;
+  font-size: 11px;
+}
+
+.go-live-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #e05c5c;
+  flex-shrink: 0;
 }
 
 .scene-editor {

@@ -22,7 +22,9 @@ interface ProjectStore {
 
   addScene: (name: string) => string;
   removeScene: (sceneId: string) => void;
+  updateScene: (sceneId: string, patch: Partial<Pick<Scene, "name" | "transitionDuration" | "transitionEasing">>) => void;
   setActiveScene: (sceneId: string) => void;
+  goLive: (sceneId: string) => void;
 
   addShape: (sceneId: string, shape: Shape) => void;
   updateShape: (sceneId: string, shapeId: string, patch: Partial<Shape>) => void;
@@ -33,16 +35,18 @@ interface ProjectStore {
   setShapeBlendMode: (sceneId: string, shapeId: string, blendMode: BlendMode) => void;
 
   setTransition: (transition: TransitionState) => void;
+  clearTransition: () => void;
 }
 
 const emptyTransition: TransitionState = {
   fromSceneId: null,
   toSceneId: null,
-  progress: 0,
   startedAt: null,
+  durationMs: 0,
+  easing: "easeInOut",
 };
 
-export const useProjectStore = create<ProjectStore>((set) => ({
+export const useProjectStore = create<ProjectStore>((set, get) => ({
   project: createEmptyProject("Untitled"),
   selectedShapeId: null,
   transition: emptyTransition,
@@ -94,10 +98,47 @@ export const useProjectStore = create<ProjectStore>((set) => ({
       },
     })),
 
+  updateScene: (sceneId, patch) =>
+    set((state) => ({
+      project: {
+        ...state.project,
+        scenes: state.project.scenes.map((scene) =>
+          scene.id === sceneId ? { ...scene, ...patch } : scene,
+        ),
+      },
+    })),
+
   setActiveScene: (sceneId) =>
     set((state) => ({
       project: { ...state.project, activeSceneId: sceneId },
     })),
+
+  goLive: (sceneId) => {
+    const state = get();
+    const fromSceneId = state.project.activeSceneId;
+
+    if (!fromSceneId || fromSceneId === sceneId) {
+      set({ project: { ...state.project, activeSceneId: sceneId }, transition: emptyTransition });
+      return;
+    }
+
+    const toScene = state.project.scenes.find((s) => s.id === sceneId);
+    const durationMs = Math.max(0, (toScene?.transitionDuration ?? 1) * 1000);
+    const easing = toScene?.transitionEasing ?? "easeInOut";
+
+    set({
+      project: { ...state.project, activeSceneId: sceneId },
+      transition: { fromSceneId, toSceneId: sceneId, startedAt: Date.now(), durationMs, easing },
+    });
+
+    if (durationMs > 0) {
+      setTimeout(() => {
+        if (get().transition.toSceneId === sceneId) set({ transition: emptyTransition });
+      }, durationMs);
+    } else {
+      set({ transition: emptyTransition });
+    }
+  },
 
   addShape: (sceneId, shape) =>
     set((state) => ({
@@ -175,4 +216,5 @@ export const useProjectStore = create<ProjectStore>((set) => ({
     })),
 
   setTransition: (transition) => set({ transition }),
+  clearTransition: () => set({ transition: emptyTransition }),
 }));

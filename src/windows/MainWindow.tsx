@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useProjectStore } from "../shared/store";
 import { SceneRenderer } from "../shared/renderer/SceneRenderer";
 import { startBroadcasting } from "../shared/ipc";
@@ -7,21 +7,31 @@ import { OutputPanel } from "./OutputPanel";
 import { MediaBin } from "./MediaBin";
 import { ProjectPanel } from "./ProjectPanel";
 import { ShapeToolbar } from "./ShapeToolbar";
+import { SceneSettings } from "./SceneSettings";
 import "./main-window.css";
 
 export function MainWindow() {
   const project = useProjectStore((s) => s.project);
   const addScene = useProjectStore((s) => s.addScene);
-  const setActiveScene = useProjectStore((s) => s.setActiveScene);
+  const updateScene = useProjectStore((s) => s.updateScene);
+  const goLive = useProjectStore((s) => s.goLive);
   const updateShape = useProjectStore((s) => s.updateShape);
   const selectedShapeId = useProjectStore((s) => s.selectedShapeId);
   const selectShape = useProjectStore((s) => s.selectShape);
 
+  const [editingSceneId, setEditingSceneId] = useState<string | null>(null);
+
   useEffect(() => startBroadcasting(), []);
 
-  const activeScene = useMemo(
-    () => project.scenes.find((s) => s.id === project.activeSceneId) ?? null,
-    [project.scenes, project.activeSceneId],
+  useEffect(() => {
+    if (editingSceneId && project.scenes.some((s) => s.id === editingSceneId)) return;
+    setEditingSceneId(project.activeSceneId ?? project.scenes[0]?.id ?? null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [project.scenes, project.activeSceneId]);
+
+  const editingScene = useMemo(
+    () => project.scenes.find((s) => s.id === editingSceneId) ?? null,
+    [project.scenes, editingSceneId],
   );
 
   const mediaMap = useMemo(
@@ -30,7 +40,8 @@ export function MainWindow() {
   );
 
   function handleAddScene() {
-    addScene(`Scene ${project.scenes.length + 1}`);
+    const id = addScene(`Scene ${project.scenes.length + 1}`);
+    setEditingSceneId(id);
   }
 
   return (
@@ -46,12 +57,21 @@ export function MainWindow() {
           <h2>Scenes</h2>
           <ul>
             {project.scenes.map((scene) => (
-              <li key={scene.id}>
+              <li key={scene.id} className="scene-row">
                 <button
-                  className={scene.id === project.activeSceneId ? "active" : ""}
-                  onClick={() => setActiveScene(scene.id)}
+                  className={scene.id === editingSceneId ? "active" : ""}
+                  onClick={() => setEditingSceneId(scene.id)}
                 >
+                  {scene.id === project.activeSceneId && <span className="live-dot" title="Live" />}
                   {scene.name}
+                </button>
+                <button
+                  className="go-live-btn"
+                  disabled={scene.id === project.activeSceneId}
+                  onClick={() => goLive(scene.id)}
+                  title="Crossfade to this scene"
+                >
+                  Go
                 </button>
               </li>
             ))}
@@ -62,9 +82,9 @@ export function MainWindow() {
         <main className="panel scene-editor">
           <h2>Scene editor</h2>
           <div className="canvas-host">
-            {activeScene && (
+            {editingScene && (
               <SceneRenderer
-                scene={activeScene}
+                scene={editingScene}
                 mediaMap={mediaMap}
                 resolveMediaUrl={resolveMediaUrl}
                 canvasWidth={project.canvasWidth}
@@ -72,7 +92,7 @@ export function MainWindow() {
                 interactive
                 selectedShapeId={selectedShapeId}
                 onSelectShape={selectShape}
-                onUpdateShape={(shapeId, patch) => updateShape(activeScene.id, shapeId, patch)}
+                onUpdateShape={(shapeId, patch) => updateShape(editingScene.id, shapeId, patch)}
               />
             )}
           </div>
@@ -80,15 +100,21 @@ export function MainWindow() {
 
         <aside className="panel control-panel">
           <h2>Control</h2>
-          {activeScene && (
-            <ShapeToolbar
-              scene={activeScene}
-              media={project.media}
-              canvasWidth={project.canvasWidth}
-              canvasHeight={project.canvasHeight}
-              selectedShapeId={selectedShapeId}
-              onSelectShape={selectShape}
-            />
+          {editingScene && (
+            <>
+              <SceneSettings
+                scene={editingScene}
+                onUpdate={(patch) => updateScene(editingScene.id, patch)}
+              />
+              <ShapeToolbar
+                scene={editingScene}
+                media={project.media}
+                canvasWidth={project.canvasWidth}
+                canvasHeight={project.canvasHeight}
+                selectedShapeId={selectedShapeId}
+                onSelectShape={selectShape}
+              />
+            </>
           )}
           <OutputPanel />
         </aside>
