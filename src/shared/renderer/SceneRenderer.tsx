@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Application, Container, Graphics, Texture } from "pixi.js";
 import { DEFAULT_CANVAS_HEIGHT, DEFAULT_CANVAS_WIDTH, MediaAsset, Scene, Shape } from "../types";
-import { buildShapeDisplay } from "./shapes";
+import { ShapeAnimator, buildShapeDisplay } from "./shapes";
 import { buildHandles } from "./handles";
 import { getCachedTexture, getLiveCanvasMediaIds, getVideoElement, loadMediaTexture } from "./textures";
 import { computeCanvasFit } from "./fit";
@@ -39,7 +39,9 @@ export function SceneRenderer({
   const appRef = useRef<Application | null>(null);
   const layerRef = useRef<Container | null>(null);
   const handleLayerRef = useRef<Container | null>(null);
-  const displaysRef = useRef<Map<string, { shape: Shape; display: Container }>>(new Map());
+  const displaysRef = useRef<
+    Map<string, { shape: Shape; display: Container; animate: ShapeAnimator | null }>
+  >(new Map());
   const canvasSizeRef = useRef({ width: canvasWidth, height: canvasHeight });
   canvasSizeRef.current = { width: canvasWidth, height: canvasHeight };
 
@@ -96,6 +98,11 @@ export function SceneRenderer({
           for (const mediaId of getLiveCanvasMediaIds()) {
             getCachedTexture(mediaId)?.source.update();
           }
+          // Wall-clock driven so both windows animate in phase without syncing.
+          const elapsedSeconds = Date.now() / 1000;
+          for (const entry of displaysRef.current.values()) {
+            entry.animate?.(elapsedSeconds);
+          }
         });
 
         layerRef.current = layer;
@@ -138,9 +145,13 @@ export function SceneRenderer({
 
       const media = shape.type !== "line" && shape.mediaId ? mediaMap[shape.mediaId] : null;
       const texture = media ? getCachedTexture(media.id) : null;
-      const display = buildShapeDisplay(shape, texture, interactive ? onSelectShape : undefined);
+      const { display, animate } = buildShapeDisplay(
+        shape,
+        texture,
+        interactive ? onSelectShape : undefined,
+      );
       layer.addChild(display);
-      displaysRef.current.set(shape.id, { shape, display });
+      displaysRef.current.set(shape.id, { shape, display, animate });
 
       if (media && !texture) {
         loadMediaTexture(media, resolveMediaUrl(media))
@@ -193,9 +204,13 @@ export function SceneRenderer({
     if (!layer || !entry) return;
     layer.removeChild(entry.display);
     entry.display.destroy({ children: true });
-    const display = buildShapeDisplay(entry.shape, texture, interactive ? onSelectShape : undefined);
+    const { display, animate } = buildShapeDisplay(
+      entry.shape,
+      texture,
+      interactive ? onSelectShape : undefined,
+    );
     layer.addChild(display);
-    displaysRef.current.set(shapeId, { shape: entry.shape, display });
+    displaysRef.current.set(shapeId, { shape: entry.shape, display, animate });
   }
 
   return <div ref={hostRef} style={{ width: "100%", height: "100%" }} />;

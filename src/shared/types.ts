@@ -12,12 +12,53 @@ export interface Crop {
   height: number;
 }
 
+/** Which part of a shape an animation drives. */
+export type AnimationTarget = "media" | "stroke" | "both";
+
+export type PanAxis = "horizontal" | "vertical";
+
+export interface Glow {
+  enabled: boolean;
+  intensity: number;
+  color: string;
+}
+
+export interface StrobeAnimation {
+  enabled: boolean;
+  /** Blinks per second. */
+  frequency: number;
+  target: AnimationTarget;
+}
+
+export interface ColorSlideAnimation {
+  enabled: boolean;
+  /** Full hue revolutions per second. */
+  speed: number;
+  pingPong: boolean;
+  target: AnimationTarget;
+}
+
+export interface PanAnimation {
+  enabled: boolean;
+  axis: PanAxis;
+  /** Media widths (or heights) travelled per second; the media wraps on itself. */
+  speed: number;
+}
+
+export interface ShapeAnimations {
+  strobe: StrobeAnimation;
+  colorSlide: ColorSlideAnimation;
+  pan: PanAnimation;
+}
+
 interface ShapeCommon {
   id: string;
   name: string;
   opacity: number;
   blendMode: BlendMode;
   visible: boolean;
+  glow: Glow;
+  animations: ShapeAnimations;
 }
 
 interface MediaBinding {

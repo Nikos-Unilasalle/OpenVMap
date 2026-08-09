@@ -1,8 +1,11 @@
 import { v4 as uuid } from "uuid";
 import {
+  AnimationTarget,
   AudioTrack,
   BlendMode,
   Crop,
+  Glow,
+  ShapeAnimations,
   DEFAULT_CANVAS_HEIGHT,
   DEFAULT_CANVAS_WIDTH,
   MediaAsset,
@@ -12,7 +15,7 @@ import {
   Shape,
   TransitionEasing,
 } from "./types";
-import { DEFAULT_FILL_COLOR } from "./shapeFactory";
+import { DEFAULT_ANIMATIONS, DEFAULT_FILL_COLOR, DEFAULT_GLOW } from "./shapeFactory";
 
 type Raw = Record<string, unknown>;
 
@@ -57,6 +60,47 @@ function pointList(value: unknown, fallback: Point[]): Point[] {
   return value.map((p) => point(p, { x: 0, y: 0 }));
 }
 
+function animationTarget(value: unknown): AnimationTarget {
+  return value === "media" || value === "stroke" || value === "both" ? value : "both";
+}
+
+function glow(value: unknown): Glow {
+  const raw = asRecord(value);
+  if (!raw) return DEFAULT_GLOW;
+  return {
+    enabled: bool(raw.enabled, false),
+    intensity: num(raw.intensity, DEFAULT_GLOW.intensity),
+    color: str(raw.color, DEFAULT_GLOW.color),
+  };
+}
+
+function animations(value: unknown): ShapeAnimations {
+  const raw = asRecord(value);
+  if (!raw) return DEFAULT_ANIMATIONS;
+  const strobe = asRecord(raw.strobe) ?? {};
+  const colorSlide = asRecord(raw.colorSlide) ?? {};
+  const pan = asRecord(raw.pan) ?? {};
+
+  return {
+    strobe: {
+      enabled: bool(strobe.enabled, false),
+      frequency: num(strobe.frequency, DEFAULT_ANIMATIONS.strobe.frequency),
+      target: animationTarget(strobe.target),
+    },
+    colorSlide: {
+      enabled: bool(colorSlide.enabled, false),
+      speed: num(colorSlide.speed, DEFAULT_ANIMATIONS.colorSlide.speed),
+      pingPong: bool(colorSlide.pingPong, false),
+      target: animationTarget(colorSlide.target),
+    },
+    pan: {
+      enabled: bool(pan.enabled, false),
+      axis: pan.axis === "vertical" ? "vertical" : "horizontal",
+      speed: num(pan.speed, DEFAULT_ANIMATIONS.pan.speed),
+    },
+  };
+}
+
 function shapeCommon(raw: Raw, defaultName: string) {
   return {
     id: str(raw.id, uuid()),
@@ -64,6 +108,8 @@ function shapeCommon(raw: Raw, defaultName: string) {
     opacity: num(raw.opacity, 1),
     blendMode: BLEND_MODES.includes(raw.blendMode as BlendMode) ? (raw.blendMode as BlendMode) : "normal",
     visible: bool(raw.visible, true),
+    glow: glow(raw.glow),
+    animations: animations(raw.animations),
   };
 }
 

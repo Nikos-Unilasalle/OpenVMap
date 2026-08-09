@@ -1,9 +1,20 @@
-import { Container, Graphics, MeshSimple, Sprite, Texture } from "pixi.js";
-import { Crop, Point, Shape } from "../types";
+import { Container, Graphics, MeshSimple, Sprite, Texture, TilingSprite } from "pixi.js";
+import { GlowFilter } from "pixi-filters";
+import { Crop, PanAxis, Point, Shape } from "../types";
 import { buildCornerPinMesh, buildWarpedPerimeter } from "./warp";
+import { affects, colorSlideTurns, hexToTint, isStrobeOn, panOffset, shiftHue } from "./animation";
+
+const GLOW_MAX_DISTANCE = 40;
+const GLOW_MAX_STRENGTH = 4;
 
 /** Traces a shape's outline onto a Graphics, without filling or stroking it. */
 type PathTracer = (g: Graphics) => void;
+
+/** Applies the current frame of a shape's animations. Time is in seconds. */
+export type ShapeAnimator = (elapsedSeconds: number) => void;
+
+/** Scrolls a shape's media by a normalised offset; supplied by whichever media path was built. */
+type PanUpdater = (offset: number, axis: PanAxis) => void;
 
 export function boundingBox(points: Point[]) {
   const xs = points.map((p) => p.x);
@@ -24,9 +35,8 @@ function polylineTracer(points: Point[], closed: boolean): PathTracer {
 }
 
 /**
- * Builds the shape's body: the media clipped to its outline, or — when no media
- * is bound — that same outline filled with the shape's solid colour, so the
- * coloured area always matches the stroke exactly.
+ * Fills and strokes are drawn in white and coloured via `tint`, so the colour
+ * slide animation is a per-frame tint assignment rather than a redraw.
  */
 function buildBody(
   texture: Texture | null,
@@ -34,124 +44,216 @@ function buildBody(
   crop: Crop,
   tracePath: PathTracer,
   fillColor: string,
-): Container {
+  wrapMedia: boolean,
+): { container: Container; tinted: Container; panUpdater: PanUpdater | null } {
   const container = new Container();
 
   if (!texture) {
     const solid = new Graphics();
     tracePath(solid);
-    solid.fill(fillColor);
+    solid.fill(0xffffff);
+    solid.tint = hexToTint(fillColor);
     container.addChild(solid);
-    return container;
+    return { container, tinted: solid, panUpdater: null };
   }
 
   const mask = new Graphics();
   tracePath(mask);
   mask.fill(0xffffff);
 
-  const sprite = new Sprite(texture);
-  sprite.x = bounds.x - crop.x * bounds.width * (1 / crop.width);
-  sprite.y = bounds.y - crop.y * bounds.height * (1 / crop.height);
-  sprite.width = bounds.width / crop.width;
-  sprite.height = bounds.height / crop.height;
+  const width = bounds.width / crop.width;
+  const height = bounds.height / crop.height;
+  const x = bounds.x - crop.x * width;
+  const y = bounds.y - crop.y * height;
 
-  container.addChild(sprite);
-  container.addChild(mask);
-  container.mask = mask;
-  return container;
-}
+  // A TilingSprite repeats its texture, which is what lets a pan wrap the media
+  // on itself instead of scrolling empty space into view.
+  const media = wrapMedia
+    ? new TilingSprite({ texture, width, height, x, y })
+    : new Sprite(texture);
 
-function addOutline(outer: Container, tracePath: PathTracer, width: number, color: string): void {
-  const outline = new Graphics();
-  tracePath(outline);
-  outline.stroke({ width, color });
-  outer.addChild(outline);
-}
-
-function buildRect(shape: Extract<Shape, { type: "rect" }>, texture: Texture | null): Container {
-  const outer = new Container();
-  // The perimeter follows the warped edges, so both the solid fill and the
-  // outline match the mesh rather than the shape's bounding box.
-  const tracePath = polylineTracer(buildWarpedPerimeter(shape.corners, shape.edgeMidpoints), true);
-
-  if (texture) {
-    const { positions, uvs, indices } = buildCornerPinMesh(shape.corners, shape.edgeMidpoints, shape.crop);
-    outer.addChild(new MeshSimple({ texture, vertices: positions, uvs, indices }));
+  if (media instanceof TilingSprite) {
+    media.tileScale.set(width / texture.width, height / texture.height);
   } else {
-    const solid = new Graphics();
-    tracePath(solid);
-    solid.fill(shape.fillColor);
-    outer.addChild(solid);
+    media.x = x;
+    media.y = y;
+    media.width = width;
+    media.height = height;
   }
 
-  if (shape.strokeEnabled) addOutline(outer, tracePath, shape.strokeWidth, shape.strokeColor);
-  return outer;
+  container.addChild(media);
+  container.addChild(mask);
+  container.mask = mask;
+
+  const panUpdater =
+    media instanceof TilingSprite
+      ? (offset: number, axis: PanAxis) => {
+          if (axis === "horizontal") media.tilePosition.x = -offset * width;
+          else media.tilePosition.y = -offset * height;
+        }
+      : null;
+
+  return { container, tinted: media, panUpdater };
 }
 
-function buildCircle(shape: Extract<Shape, { type: "circle" }>, texture: Texture | null): Container {
-  const outer = new Container();
-  const bounds = {
-    x: shape.center.x - shape.radiusX,
-    y: shape.center.y - shape.radiusY,
-    width: shape.radiusX * 2,
-    height: shape.radiusY * 2,
+/**
+ * Scrolls a warped rect's texture by shifting its UVs, so the corner-pin warp
+ * survives the pan. `repeat` addressing makes the media wrap on itself.
+ */
+function buildMeshPanUpdater(mesh: MeshSimple, texture: Texture, baseUvs: Float32Array): PanUpdater {
+  texture.source.addressMode = "repeat";
+  const buffer = mesh.geometry.getBuffer("aUV");
+
+  return (offset, axis) => {
+    const data = buffer.data;
+    const dx = axis === "horizontal" ? offset : 0;
+    const dy = axis === "vertical" ? offset : 0;
+    for (let i = 0; i < baseUvs.length; i += 2) {
+      data[i] = baseUvs[i] + dx;
+      data[i + 1] = baseUvs[i + 1] + dy;
+    }
+    buffer.update();
   };
-  const tracePath: PathTracer = (g) =>
-    void g.ellipse(shape.center.x, shape.center.y, shape.radiusX, shape.radiusY);
-
-  outer.addChild(buildBody(texture, bounds, shape.crop, tracePath, shape.fillColor));
-  if (shape.strokeEnabled) addOutline(outer, tracePath, shape.strokeWidth, shape.strokeColor);
-  return outer;
 }
 
-function buildBezier(shape: Extract<Shape, { type: "bezier" }>, texture: Texture | null): Container {
-  const outer = new Container();
-  const tracePath = polylineTracer(shape.points, shape.closed);
-
-  outer.addChild(buildBody(texture, boundingBox(shape.points), shape.crop, tracePath, shape.fillColor));
-  if (shape.strokeEnabled) addOutline(outer, tracePath, shape.strokeWidth, shape.strokeColor);
-  return outer;
+function addOutline(outer: Container, tracePath: PathTracer, width: number, color: string): Graphics {
+  const outline = new Graphics();
+  tracePath(outline);
+  outline.stroke({ width, color: 0xffffff });
+  outline.tint = hexToTint(color);
+  outer.addChild(outline);
+  return outline;
 }
 
-function buildLine(shape: Extract<Shape, { type: "line" }>): Container {
-  const g = new Graphics();
-  polylineTracer(shape.points, false)(g);
-  g.stroke({ width: shape.strokeWidth, color: shape.color });
-  return g;
+/**
+ * Wires the shape's animation parameters to the display objects they drive.
+ * Returns null when nothing on this shape animates, so the ticker can skip it.
+ */
+function buildAnimator(
+  shape: Shape,
+  parts: { body: Container | null; outline: Graphics | null; panUpdater: PanUpdater | null },
+  baseMediaColor: string,
+  baseStrokeColor: string,
+): ShapeAnimator | null {
+  const { strobe, colorSlide, pan } = shape.animations;
+  const panActive = pan.enabled && parts.panUpdater !== null;
+  if (!strobe.enabled && !colorSlide.enabled && !panActive) return null;
+
+  return (elapsedSeconds) => {
+    if (strobe.enabled) {
+      const on = isStrobeOn(elapsedSeconds, strobe);
+      if (parts.body && affects(strobe, "media")) parts.body.visible = on;
+      if (parts.outline && affects(strobe, "stroke")) parts.outline.visible = on;
+    }
+
+    if (colorSlide.enabled) {
+      const turns = colorSlideTurns(elapsedSeconds, colorSlide);
+      if (parts.body && affects(colorSlide, "media")) {
+        parts.body.tint = shiftHue(baseMediaColor, turns);
+      }
+      if (parts.outline && affects(colorSlide, "stroke")) {
+        parts.outline.tint = shiftHue(baseStrokeColor, turns);
+      }
+    }
+
+    if (panActive) parts.panUpdater?.(panOffset(elapsedSeconds, pan), pan.axis);
+  };
+}
+
+function applyGlow(display: Container, shape: Shape): void {
+  if (!shape.glow.enabled) return;
+  const intensity = Math.max(0, Math.min(1, shape.glow.intensity));
+  display.filters = [
+    new GlowFilter({
+      distance: Math.max(2, GLOW_MAX_DISTANCE * intensity),
+      outerStrength: GLOW_MAX_STRENGTH * intensity,
+      innerStrength: 0,
+      color: hexToTint(shape.glow.color),
+      quality: 0.3,
+    }),
+  ];
 }
 
 export function buildShapeDisplay(
   shape: Shape,
   texture: Texture | null,
   onSelect?: (shapeId: string) => void,
-): Container {
-  let display: Container;
-  switch (shape.type) {
-    case "rect":
-      display = buildRect(shape, texture);
-      break;
-    case "circle":
-      display = buildCircle(shape, texture);
-      break;
-    case "bezier":
-      display = buildBezier(shape, texture);
-      break;
-    case "line":
-      display = buildLine(shape);
-      break;
+): { display: Container; animate: ShapeAnimator | null } {
+  const outer = new Container();
+  let body: Container | null = null;
+  let outline: Graphics | null = null;
+  let panUpdater: PanUpdater | null = null;
+  let baseMediaColor = "#ffffff";
+  let baseStrokeColor = "#ffffff";
+
+  if (shape.type === "line") {
+    const stroke = new Graphics();
+    polylineTracer(shape.points, false)(stroke);
+    stroke.stroke({ width: shape.strokeWidth, color: 0xffffff });
+    stroke.tint = hexToTint(shape.color);
+    outer.addChild(stroke);
+    outline = stroke;
+    baseStrokeColor = shape.color;
+  } else {
+    const wrapMedia = shape.animations.pan.enabled;
+    baseMediaColor = shape.mediaId ? "#ffffff" : shape.fillColor;
+    baseStrokeColor = shape.strokeColor;
+
+    let tracePath: PathTracer;
+    let bounds: { x: number; y: number; width: number; height: number };
+
+    if (shape.type === "rect") {
+      tracePath = polylineTracer(buildWarpedPerimeter(shape.corners, shape.edgeMidpoints), true);
+      bounds = boundingBox(shape.corners);
+    } else if (shape.type === "circle") {
+      tracePath = (g) => void g.ellipse(shape.center.x, shape.center.y, shape.radiusX, shape.radiusY);
+      bounds = {
+        x: shape.center.x - shape.radiusX,
+        y: shape.center.y - shape.radiusY,
+        width: shape.radiusX * 2,
+        height: shape.radiusY * 2,
+      };
+    } else {
+      tracePath = polylineTracer(shape.points, shape.closed);
+      bounds = boundingBox(shape.points);
+    }
+
+    // A textured rect always renders through the corner-pin mesh so the warp is
+    // preserved; panning shifts its UVs rather than swapping in a tiling sprite.
+    if (shape.type === "rect" && texture) {
+      const { positions, uvs, indices } = buildCornerPinMesh(shape.corners, shape.edgeMidpoints, shape.crop);
+      const mesh = new MeshSimple({ texture, vertices: positions, uvs, indices });
+      outer.addChild(mesh);
+      body = mesh;
+      if (wrapMedia) panUpdater = buildMeshPanUpdater(mesh, texture, Float32Array.from(uvs));
+    } else {
+      const built = buildBody(texture, bounds, shape.crop, tracePath, shape.fillColor, wrapMedia);
+      outer.addChild(built.container);
+      body = built.tinted;
+      panUpdater = built.panUpdater;
+    }
+
+    if (shape.strokeEnabled) {
+      outline = addOutline(outer, tracePath, shape.strokeWidth, shape.strokeColor);
+    }
   }
-  display.alpha = shape.opacity;
-  display.visible = shape.visible;
-  display.blendMode = shape.blendMode;
+
+  outer.alpha = shape.opacity;
+  outer.visible = shape.visible;
+  outer.blendMode = shape.blendMode;
+  applyGlow(outer, shape);
 
   if (onSelect) {
-    display.eventMode = "static";
-    display.cursor = "pointer";
-    display.on("pointerdown", (event) => {
+    outer.eventMode = "static";
+    outer.cursor = "pointer";
+    outer.on("pointerdown", (event) => {
       event.stopPropagation();
       onSelect(shape.id);
     });
   }
 
-  return display;
+  return {
+    display: outer,
+    animate: buildAnimator(shape, { body, outline, panUpdater }, baseMediaColor, baseStrokeColor),
+  };
 }

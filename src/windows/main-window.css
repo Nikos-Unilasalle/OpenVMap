@@ -567,6 +567,91 @@
   letter-spacing: normal;
 }
 
+.control-panel {
+  position: relative;
+}
+
+.panel-resize-handle {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  margin-left: -3px;
+  cursor: col-resize;
+  z-index: 10;
+  transition: background 0.15s;
+}
+
+.panel-resize-handle:hover,
+.control-panel.resizing .panel-resize-handle {
+  background: color-mix(in srgb, var(--accent) 50%, transparent);
+}
+
+.control-panel.resizing {
+  user-select: none;
+}
+
+.collapsible {
+  border-bottom: 1px solid var(--border-color);
+  margin: 0 -14px;
+  padding: 0 14px;
+}
+
+.collapsible-header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 11px 0;
+  cursor: pointer;
+  text-align: left;
+}
+
+.collapsible-header:hover {
+  color: var(--text-primary);
+}
+
+.collapsible-chevron {
+  display: inline-block;
+  transition: transform 0.15s;
+  color: var(--text-tertiary);
+  font-size: 9px;
+}
+
+.collapsible.open .collapsible-chevron {
+  transform: rotate(90deg);
+}
+
+.collapsible-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 14px;
+}
+
+.param-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  padding: 10px;
+}
+
+.animation-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 .color-presets {
   display: flex;
   gap: 4px;

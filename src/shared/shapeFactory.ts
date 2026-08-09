@@ -1,5 +1,13 @@
 import { v4 as uuid } from "uuid";
-import { BezierShape, CircleShape, LineShape, Point, RectShape } from "./types";
+import {
+  BezierShape,
+  CircleShape,
+  Glow,
+  LineShape,
+  Point,
+  RectShape,
+  ShapeAnimations,
+} from "./types";
 
 const DEFAULT_CROP = { x: 0, y: 0, width: 1, height: 1 };
 export const DEFAULT_FILL_COLOR = "#3d4452";
@@ -10,6 +18,14 @@ interface FactoryContext {
   existingCount: number;
 }
 
+export const DEFAULT_GLOW: Glow = { enabled: false, intensity: 0.5, color: "#ffffff" };
+
+export const DEFAULT_ANIMATIONS: ShapeAnimations = {
+  strobe: { enabled: false, frequency: 4, target: "both" },
+  colorSlide: { enabled: false, speed: 0.2, pingPong: false, target: "both" },
+  pan: { enabled: false, axis: "horizontal", speed: 0.2 },
+};
+
 function commonFields(name: string, ctx: FactoryContext) {
   return {
     id: uuid(),
@@ -17,6 +33,8 @@ function commonFields(name: string, ctx: FactoryContext) {
     opacity: 1,
     blendMode: "normal" as const,
     visible: true,
+    glow: DEFAULT_GLOW,
+    animations: DEFAULT_ANIMATIONS,
   };
 }
 

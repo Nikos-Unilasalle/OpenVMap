@@ -59,6 +59,50 @@ describe("normalizeProject", () => {
     expect(shape && "fillColor" in shape && shape.fillColor).toBe("#3d4452");
   });
 
+  test("defaults glow and animations on shapes saved before effects existed", () => {
+    const project = normalizeProject({
+      name: "Old",
+      media: [],
+      scenes: [{ id: "s1", shapes: [{ id: "l1", type: "line", points: [] }], audioTracks: [] }],
+    });
+    const shape = project?.scenes[0].shapes[0];
+
+    expect(shape?.glow).toEqual({ enabled: false, intensity: 0.5, color: "#ffffff" });
+    expect(shape?.animations.strobe.enabled).toBe(false);
+    expect(shape?.animations.colorSlide.pingPong).toBe(false);
+    expect(shape?.animations.pan.axis).toBe("horizontal");
+  });
+
+  test("keeps animation settings that were already saved", () => {
+    const project = normalizeProject({
+      name: "P",
+      media: [],
+      scenes: [
+        {
+          id: "s1",
+          audioTracks: [],
+          shapes: [
+            {
+              id: "c1",
+              type: "circle",
+              glow: { enabled: true, intensity: 0.8, color: "#ff0000" },
+              animations: {
+                strobe: { enabled: true, frequency: 12, target: "stroke" },
+                colorSlide: { enabled: true, speed: 1.5, pingPong: true, target: "media" },
+                pan: { enabled: true, axis: "vertical", speed: -0.4 },
+              },
+            },
+          ],
+        },
+      ],
+    });
+    const shape = project?.scenes[0].shapes[0];
+
+    expect(shape?.glow.intensity).toBe(0.8);
+    expect(shape?.animations.strobe).toEqual({ enabled: true, frequency: 12, target: "stroke" });
+    expect(shape?.animations.pan).toEqual({ enabled: true, axis: "vertical", speed: -0.4 });
+  });
+
   test("gives a rect with corrupt corners a usable fallback quad", () => {
     const project = normalizeProject({
       name: "P",

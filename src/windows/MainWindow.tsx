@@ -11,6 +11,8 @@ import { SceneSettings } from "./SceneSettings";
 import { AudioMixer } from "./AudioMixer";
 import { TransportControl } from "./TransportControl";
 import { useCanvasMediaDrop } from "./useCanvasMediaDrop";
+import { useResizablePanel } from "./useResizablePanel";
+import { CollapsibleSection } from "./CollapsibleSection";
 import "./main-window.css";
 
 export function MainWindow() {
@@ -57,6 +59,8 @@ export function MainWindow() {
     canvasHeight: project.canvasHeight,
   });
 
+  const controlPanel = useResizablePanel({ defaultWidth: 280, minWidth: 220, maxWidth: 560 });
+
   function handleAddScene() {
     const id = addScene(`Scene ${project.scenes.length + 1}`);
     setEditingSceneId(id);
@@ -65,7 +69,10 @@ export function MainWindow() {
   return (
     <div className="main-window">
       <ProjectPanel />
-      <div className="main-window-body">
+      <div
+        className="main-window-body"
+        style={{ gridTemplateColumns: `220px 200px 1fr ${controlPanel.width}px` }}
+      >
         <aside className="panel media-bin" ref={mediaBinRef}>
           <h2>Chutier</h2>
           <MediaBin isDragOver={isDragOverMedia} />
@@ -124,16 +131,27 @@ export function MainWindow() {
           {dropError && <p className="error">{dropError}</p>}
         </main>
 
-        <aside className="panel control-panel">
+        <aside className={`panel control-panel${controlPanel.isResizing ? " resizing" : ""}`}>
+          <div
+            className="panel-resize-handle"
+            onPointerDown={controlPanel.startResizing}
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize control panel"
+          />
           <h2>Control</h2>
           <TransportControl />
           {editingScene && (
             <>
-              <SceneSettings
-                scene={editingScene}
-                onUpdate={(patch) => updateScene(editingScene.id, patch)}
-              />
-              <AudioMixer scene={editingScene} media={project.media} />
+              <CollapsibleSection id="scene" title="Scene">
+                <SceneSettings
+                  scene={editingScene}
+                  onUpdate={(patch) => updateScene(editingScene.id, patch)}
+                />
+              </CollapsibleSection>
+              <CollapsibleSection id="audio" title="Audio" defaultOpen={false}>
+                <AudioMixer scene={editingScene} media={project.media} />
+              </CollapsibleSection>
               <ShapeToolbar
                 scene={editingScene}
                 media={project.media}
@@ -144,7 +162,9 @@ export function MainWindow() {
               />
             </>
           )}
-          <OutputPanel />
+          <CollapsibleSection id="output" title="Output" defaultOpen={false}>
+            <OutputPanel />
+          </CollapsibleSection>
         </aside>
       </div>
     </div>
