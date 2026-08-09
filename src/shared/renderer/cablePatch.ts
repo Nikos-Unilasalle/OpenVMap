@@ -33,6 +33,30 @@ async function findPatchJsonName(folderPath: string): Promise<string> {
   return jsonEntry.name;
 }
 
+/**
+ * A cables.gl patch needs its whole exported bundle, not just the patch graph:
+ * the runtime (`cables.min.js`) and the ops used by the patch (`ops.js`) ship
+ * alongside it. A bare `.cables` file cannot run on its own.
+ */
+export async function validateCableExport(folderPath: string): Promise<string | null> {
+  let entries;
+  try {
+    entries = await readDir(`${folderPath}/js`);
+  } catch {
+    return "No 'js' folder here. Pick the folder produced by unzipping a cables.gl patch export (it contains index.html, js/ and assets/).";
+  }
+
+  const names = new Set(entries.filter((e) => e.isFile).map((e) => e.name));
+  const missing = ["cables.min.js", "ops.js"].filter((file) => !names.has(file));
+  if (missing.length > 0) {
+    return `This folder's js/ is missing ${missing.join(" and ")}. Export the patch from cables.gl with "Export patch" and select the unzipped folder.`;
+  }
+  if (![...names].some((name) => name.endsWith(".json"))) {
+    return "No patch .json found in js/. The export looks incomplete.";
+  }
+  return null;
+}
+
 let coreLibsLoaded: Promise<void> | null = null;
 
 /** libs.core.min.js / cables.min.js define the shared CABLES runtime — load once per session. */

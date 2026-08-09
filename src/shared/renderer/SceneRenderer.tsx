@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Application, Container, Graphics, Texture } from "pixi.js";
+import { Application, Container, Texture } from "pixi.js";
 import { DEFAULT_CANVAS_HEIGHT, DEFAULT_CANVAS_WIDTH, MediaAsset, Scene, Shape } from "../types";
 import { ShapeAnimator, buildShapeDisplay } from "./shapes";
 import { buildHandles } from "./handles";
@@ -19,6 +19,7 @@ interface SceneRendererProps {
   selectedShapeId?: string | null;
   onSelectShape?: (shapeId: string | null) => void;
   onUpdateShape?: (shapeId: string, patch: Partial<Shape>) => void;
+  onMediaError?: (media: MediaAsset, message: string) => void;
 }
 
 export function SceneRenderer({
@@ -34,6 +35,7 @@ export function SceneRenderer({
   selectedShapeId = null,
   onSelectShape,
   onUpdateShape,
+  onMediaError,
 }: SceneRendererProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const appRef = useRef<Application | null>(null);
@@ -44,6 +46,7 @@ export function SceneRenderer({
   >(new Map());
   const canvasSizeRef = useRef({ width: canvasWidth, height: canvasHeight });
   canvasSizeRef.current = { width: canvasWidth, height: canvasHeight };
+  const tickerCleanupRef = useRef<(() => void) | null>(null);
 
   // Pixi initialises asynchronously, so the sync effects below would otherwise
   // run once against a null layer and not run again until `scene` changed
@@ -67,12 +70,6 @@ export function SceneRenderer({
         app.stage.addChild(layer);
         app.stage.addChild(handleLayer);
 
-        if (backgroundAlpha < 1) {
-          const { width, height } = canvasSizeRef.current;
-          const frame = new Graphics().rect(0, 0, width, height).fill(0x000000);
-          layer.addChild(frame);
-        }
-
         app.stage.eventMode = "static";
         app.stage.hitArea = app.screen;
         app.stage.on("pointerdown", () => onSelectShape?.(null));
@@ -94,16 +91,26 @@ export function SceneRenderer({
         app.renderer.on("resize", fitLayer);
         fitLayer();
 
-        app.ticker.add(() => {
+        function onTick() {
           for (const mediaId of getLiveCanvasMediaIds()) {
             getCachedTexture(mediaId)?.source.update();
           }
           // Wall-clock driven so both windows animate in phase without syncing.
           const elapsedSeconds = Date.now() / 1000;
           for (const entry of displaysRef.current.values()) {
-            entry.animate?.(elapsedSeconds);
+            try {
+              entry.animate?.(elapsedSeconds);
+            } catch (err) {
+              // One bad shape must not take the whole ticker down with it,
+              // which would silently freeze every other animation.
+              console.error("shape animation failed", err);
+              entry.animate = null;
+            }
           }
-        });
+        }
+
+        app.ticker.add(onTick);
+        tickerCleanupRef.current = () => app.ticker.remove(onTick);
 
         layerRef.current = layer;
         handleLayerRef.current = handleLayer;
@@ -115,6 +122,8 @@ export function SceneRenderer({
     return () => {
       disposed = true;
       setIsReady(false);
+      tickerCleanupRef.current?.();
+      tickerCleanupRef.current = null;
       layerRef.current = null;
       handleLayerRef.current = null;
       displaysRef.current.clear();
@@ -156,7 +165,10 @@ export function SceneRenderer({
       if (media && !texture) {
         loadMediaTexture(media, resolveMediaUrl(media))
           .then((loaded) => refreshShapeTexture(shape.id, loaded))
-          .catch((err) => console.error("texture load failed", media.id, err));
+          .catch((err) => {
+            console.error("texture load failed", media.id, err);
+            onMediaError?.(media, err instanceof Error ? err.message : String(err));
+          });
       }
     }
 
@@ -167,7 +179,7 @@ export function SceneRenderer({
         displaysRef.current.delete(id);
       }
     }
-  }, [isReady, scene, mediaMap, resolveMediaUrl, interactive, onSelectShape]);
+  }, [isReady, scene, mediaMap, resolveMediaUrl, interactive, onSelectShape, onMediaError]);
 
   useEffect(() => {
     if (!scene) return;

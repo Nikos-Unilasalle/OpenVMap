@@ -2,6 +2,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { v4 as uuid } from "uuid";
 import { MediaAsset, MediaType } from "./types";
+import { validateCableExport } from "./renderer/cablePatch";
 
 const IMAGE_EXT = ["png", "jpg", "jpeg", "gif", "webp", "bmp"];
 const VIDEO_EXT = ["mp4", "mov", "webm", "mkv", "avi"];
@@ -121,9 +122,17 @@ export async function getMediaAspectRatio(media: MediaAsset): Promise<number> {
   return DEFAULT_ASPECT_RATIO;
 }
 
+/**
+ * Rejects folders that are not a complete cables.gl export, so the problem is
+ * reported at import time instead of silently yielding a blank shape later.
+ */
 export async function pickCableFolder(): Promise<MediaAsset | null> {
   const selection = await open({ directory: true, multiple: false });
   if (!selection || Array.isArray(selection)) return null;
+
+  const problem = await validateCableExport(selection);
+  if (problem) throw new Error(problem);
+
   return {
     id: uuid(),
     name: nameFromPath(selection),

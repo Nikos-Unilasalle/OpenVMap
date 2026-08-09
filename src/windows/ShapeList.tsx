@@ -8,6 +8,8 @@ const TYPE_LABEL: Record<Shape["type"], string> = {
   line: "Line",
 };
 
+const SHAPE_DRAG_MIME = "application/x-openvmap-shape-id";
+
 interface ShapeListProps {
   scene: Scene;
   selectedShapeId: string | null;
@@ -21,37 +23,51 @@ interface ShapeListProps {
  */
 export function ShapeList({ scene, selectedShapeId, onSelectShape, onReorder }: ShapeListProps) {
   const [draggingId, setDraggingId] = useState<string | null>(null);
-  const [dropBeforeId, setDropBeforeId] = useState<string | null>(null);
+  const [dropTargetId, setDropTargetId] = useState<string | null>(null);
 
   const frontToBack = [...scene.shapes].reverse();
 
-  function handleDragOver(e: DragEvent<HTMLLIElement>, overId: string) {
-    if (!draggingId) return;
-    e.preventDefault();
-    setDropBeforeId(overId);
+  function handleDragStart(e: DragEvent<HTMLLIElement>, shapeId: string) {
+    // Safari only begins a drag once data is set, and without it the matching
+    // dragover/drop events never fire.
+    e.dataTransfer.setData(SHAPE_DRAG_MIME, shapeId);
+    e.dataTransfer.effectAllowed = "move";
+    setDraggingId(shapeId);
   }
 
-  function handleDrop(e: DragEvent<HTMLLIElement>) {
-    if (!draggingId || !dropBeforeId) return;
+  function handleDragOver(e: DragEvent<HTMLLIElement>, overId: string) {
+    if (!draggingId || overId === draggingId) return;
     e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    setDropTargetId(overId);
+  }
 
-    const withoutDragged = frontToBack.filter((shape) => shape.id !== draggingId);
-    const insertAt = withoutDragged.findIndex((shape) => shape.id === dropBeforeId);
-    const nextFrontToBack = [
-      ...withoutDragged.slice(0, insertAt === -1 ? withoutDragged.length : insertAt),
-      ...frontToBack.filter((shape) => shape.id === draggingId),
-      ...withoutDragged.slice(insertAt === -1 ? withoutDragged.length : insertAt),
-    ];
+  function handleDrop(e: DragEvent<HTMLLIElement>, overId: string) {
+    e.preventDefault();
+    const movingId = draggingId;
+    resetDrag();
+    if (!movingId || movingId === overId) return;
 
+    const moving = frontToBack.find((shape) => shape.id === movingId);
+    if (!moving) return;
+
+    const remaining = frontToBack.filter((shape) => shape.id !== movingId);
+    const insertAt = remaining.findIndex((shape) => shape.id === overId);
+    if (insertAt === -1) return;
+
+    const nextFrontToBack = [...remaining];
+    nextFrontToBack.splice(insertAt, 0, moving);
+
+    // The store keeps paint order, which is the reverse of what is displayed.
     onReorder(nextFrontToBack.map((shape) => shape.id).reverse());
-    setDraggingId(null);
-    setDropBeforeId(null);
   }
 
   function resetDrag() {
     setDraggingId(null);
-    setDropBeforeId(null);
+    setDropTargetId(null);
   }
+
+  if (scene.shapes.length === 0) return <p className="placeholder">No shapes yet</p>;
 
   return (
     <ul className="shape-list">
@@ -59,29 +75,29 @@ export function ShapeList({ scene, selectedShapeId, onSelectShape, onReorder }: 
         <li
           key={shape.id}
           draggable
-          onDragStart={() => setDraggingId(shape.id)}
+          onDragStart={(e) => handleDragStart(e, shape.id)}
           onDragEnd={resetDrag}
           onDragOver={(e) => handleDragOver(e, shape.id)}
-          onDrop={handleDrop}
+          onDragLeave={() => setDropTargetId((current) => (current === shape.id ? null : current))}
+          onDrop={(e) => handleDrop(e, shape.id)}
+          onClick={() => onSelectShape(shape.id)}
           className={[
+            "shape-row",
+            shape.id === selectedShapeId ? "active" : "",
             shape.id === draggingId ? "dragging" : "",
-            shape.id === dropBeforeId && draggingId && shape.id !== draggingId ? "drop-target" : "",
+            shape.id === dropTargetId ? "drop-target" : "",
           ]
             .filter(Boolean)
             .join(" ")}
         >
-          <button
-            className={shape.id === selectedShapeId ? "active" : ""}
-            onClick={() => onSelectShape(shape.id)}
-          >
-            <span className="shape-grip" aria-hidden="true">
-              ⠿
-            </span>
+          <span className="shape-grip" aria-hidden="true">
+            ⠿
+          </span>
+          <span className="shape-row-label">
             {TYPE_LABEL[shape.type]} — {shape.name}
-          </button>
+          </span>
         </li>
       ))}
-      {scene.shapes.length === 0 && <p className="placeholder">No shapes yet</p>}
     </ul>
   );
 }

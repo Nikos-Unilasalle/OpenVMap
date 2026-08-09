@@ -142,29 +142,50 @@
   background: color-mix(in srgb, var(--accent) 12%, var(--bg-tertiary));
 }
 
-.shape-list li {
-  border-top: 2px solid transparent;
-}
-
-.shape-list li.dragging {
-  opacity: 0.4;
-}
-
-.shape-list li.drop-target {
-  border-top-color: var(--accent);
-}
-
-.shape-list li button {
+.shape-row {
   display: flex;
   align-items: center;
   gap: 7px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  border-top: 2px solid transparent;
+  border-radius: 6px;
+  color: var(--text-secondary);
+  padding: 7px 9px;
+  cursor: grab;
+  font-size: 11px;
+  transition: border-color 0.15s, color 0.15s;
+}
+
+.shape-row:hover {
+  border-color: var(--accent);
+}
+
+.shape-row.active {
+  border-color: var(--accent);
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg-tertiary));
+}
+
+.shape-row.dragging {
+  opacity: 0.4;
+}
+
+.shape-row.drop-target {
+  border-top-color: var(--accent);
+}
+
+.shape-row-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .shape-grip {
   color: var(--text-tertiary);
-  cursor: grab;
   font-size: 11px;
   line-height: 1;
+  flex-shrink: 0;
 }
 
 .shape-toolbar-selected {

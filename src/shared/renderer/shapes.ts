@@ -6,6 +6,8 @@ import { affects, colorSlideTurns, hexToTint, isStrobeOn, panOffset, shiftHue } 
 
 const GLOW_MAX_DISTANCE = 40;
 const GLOW_MAX_STRENGTH = 4;
+/** Saturated starting hue for colourising media, which has no colour of its own. */
+const COLORIZE_BASE = "#ff0000";
 
 /** Traces a shape's outline onto a Graphics, without filling or stroking it. */
 type PathTracer = (g: Graphics) => void;
@@ -160,10 +162,18 @@ function buildAnimator(
   };
 }
 
-function applyGlow(display: Container, shape: Shape): void {
+/**
+ * Glows the stroke when the shape has one, so the outline itself lights up
+ * rather than a halo being drawn around the whole silhouette. Shapes with no
+ * stroke fall back to glowing their body.
+ */
+function applyGlow(shape: Shape, outline: Graphics | null, body: Container | null): void {
   if (!shape.glow.enabled) return;
+  const target = outline ?? body;
+  if (!target) return;
+
   const intensity = Math.max(0, Math.min(1, shape.glow.intensity));
-  display.filters = [
+  target.filters = [
     new GlowFilter({
       distance: Math.max(2, GLOW_MAX_DISTANCE * intensity),
       outerStrength: GLOW_MAX_STRENGTH * intensity,
@@ -196,7 +206,9 @@ export function buildShapeDisplay(
     baseStrokeColor = shape.color;
   } else {
     const wrapMedia = shape.animations.pan.enabled;
-    baseMediaColor = shape.mediaId ? "#ffffff" : shape.fillColor;
+    // Media is tinted from a fully saturated base: rotating the hue of white
+    // (saturation 0) would leave it white and the slide would do nothing.
+    baseMediaColor = shape.mediaId ? COLORIZE_BASE : shape.fillColor;
     baseStrokeColor = shape.strokeColor;
 
     let tracePath: PathTracer;
@@ -241,7 +253,7 @@ export function buildShapeDisplay(
   outer.alpha = shape.opacity;
   outer.visible = shape.visible;
   outer.blendMode = shape.blendMode;
-  applyGlow(outer, shape);
+  applyGlow(shape, outline, body);
 
   if (onSelect) {
     outer.eventMode = "static";

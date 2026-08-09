@@ -60,6 +60,7 @@ export function MainWindow() {
   });
 
   const controlPanel = useResizablePanel({ defaultWidth: 280, minWidth: 220, maxWidth: 560 });
+  const [mediaError, setMediaError] = useState<string | null>(null);
 
   function handleAddScene() {
     const id = addScene(`Scene ${project.scenes.length + 1}`);
@@ -125,10 +126,16 @@ export function MainWindow() {
                 selectedShapeId={selectedShapeId}
                 onSelectShape={selectShape}
                 onUpdateShape={(shapeId, patch) => updateShape(editingScene.id, shapeId, patch)}
+                onMediaError={(media, message) => setMediaError(`${media.name}: ${message}`)}
               />
             )}
           </div>
           {dropError && <p className="error">{dropError}</p>}
+          {mediaError && (
+            <p className="error" onClick={() => setMediaError(null)} title="Click to dismiss">
+              {mediaError}
+            </p>
+          )}
         </main>
 
         <aside className={`panel control-panel${controlPanel.isResizing ? " resizing" : ""}`}>
