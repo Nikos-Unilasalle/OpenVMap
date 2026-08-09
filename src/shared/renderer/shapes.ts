@@ -12,7 +12,16 @@ import { Crop, PanAxis, Point, Shape } from "../types";
 import { buildCornerPinMesh, buildWarpedPerimeter } from "./warp";
 import { isIdentity, shapeCenter } from "./transform";
 import { acquireTextTexture, textTextureKey } from "./textTextures";
-import { affects, colorSlideTurns, hexToTint, isStrobeOn, panOffset, shiftHue } from "./animation";
+import {
+  affects,
+  colorSlideTurns,
+  hexToTint,
+  isStrobeOn,
+  panOffset,
+  pingPongScale,
+  rotationSpin,
+  shiftHue,
+} from "./animation";
 
 const GLOW_MAX_DISTANCE = 40;
 const GLOW_MAX_STRENGTH = 4;
@@ -144,13 +153,22 @@ function addOutline(outer: Container, tracePath: PathTracer, width: number, colo
  */
 function buildAnimator(
   shape: Shape,
-  parts: { body: Container | null; outline: Graphics | null; panUpdater: PanUpdater | null },
+  parts: {
+    outer: Container;
+    body: Container | null;
+    outline: Graphics | null;
+    panUpdater: PanUpdater | null;
+  },
   baseMediaColor: string,
   baseStrokeColor: string,
 ): ShapeAnimator | null {
-  const { strobe, colorSlide, pan } = shape.animations;
+  const { strobe, colorSlide, pan, rotation: spin, scalePingPong } = shape.animations;
   const panActive = pan.enabled && parts.panUpdater !== null;
-  if (!strobe.enabled && !colorSlide.enabled && !panActive) return null;
+  if (!strobe.enabled && !colorSlide.enabled && !panActive && !spin.enabled && !scalePingPong.enabled) {
+    return null;
+  }
+
+  const baseRotation = shape.transform.rotation;
 
   return (elapsedSeconds) => {
     if (strobe.enabled) {
@@ -170,6 +188,17 @@ function buildAnimator(
     }
 
     if (panActive) parts.panUpdater?.(panOffset(elapsedSeconds, pan), pan.axis);
+
+    // Spin adds to the shape's own rotation, so a manually rotated shape keeps
+    // spinning from wherever it was pointed rather than snapping to 0.
+    if (spin.enabled) parts.outer.rotation = baseRotation + rotationSpin(elapsedSeconds, spin);
+
+    // Scale ping-pong is two absolute sizes, not a modifier on the static
+    // scale, so it replaces outer.scale outright while active.
+    if (scalePingPong.enabled) {
+      const s = pingPongScale(elapsedSeconds, scalePingPong);
+      parts.outer.scale.set(s, s);
+    }
   };
 }
 
@@ -280,8 +309,12 @@ export function buildShapeDisplay(
   }
 
   // Rotation and scale are a display transform about the shape's centre, so the
-  // stored geometry stays in plain scene coordinates.
-  if (!isIdentity(shape.transform)) {
+  // stored geometry stays in plain scene coordinates. The pivot is needed not
+  // just for a static transform but whenever rotation/scale animate too —
+  // without it they would spin or grow around the canvas origin instead of the
+  // shape's own centre.
+  const { rotation: spin, scalePingPong } = shape.animations;
+  if (!isIdentity(shape.transform) || spin.enabled || scalePingPong.enabled) {
     const center = shapeCenter(shape);
     outer.pivot.set(center.x, center.y);
     outer.position.set(center.x, center.y);
@@ -305,7 +338,7 @@ export function buildShapeDisplay(
 
   return {
     display: outer,
-    animate: buildAnimator(shape, { body, outline, panUpdater }, baseMediaColor, baseStrokeColor),
+    animate: buildAnimator(shape, { outer, body, outline, panUpdater }, baseMediaColor, baseStrokeColor),
     textTextureKeyUsed,
   };
 }

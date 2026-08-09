@@ -15,7 +15,7 @@ Built with Tauri 2, React, TypeScript and PixiJS 8.
 - **Per-shape source** — a media file or a solid colour, each with its own crop, opacity, blend mode and optional outline
 - **Text** — font, size, alignment and colour, warped through the same corner-pin mesh so it maps onto a surface
 - **Transform** — rotation and scale on any shape, by gizmo or by numeric field, without touching the underlying geometry
-- **Effects** — per-shape glow, plus strobe, colour-slide and media-pan animations driven by the wall clock
+- **Effects** — per-shape glow, plus strobe, colour-slide, media-pan, rotation and ping-pong scale animations driven by the wall clock
 - **Scenes** — build a set of scenes and crossfade between them live, with per-scene duration and easing
 - **Audio** — per-scene audio tracks with volume and mute, played only on the output
 - **Output window** — full-screen on any connected display, or a resizable external window

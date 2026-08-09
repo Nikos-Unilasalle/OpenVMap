@@ -45,10 +45,28 @@ export interface PanAnimation {
   speed: number;
 }
 
+/** Continuous spin, added on top of the shape's own (static) rotation. */
+export interface RotationAnimation {
+  enabled: boolean;
+  /** Full turns per second; sign sets direction (matches pan's convention). */
+  speed: number;
+}
+
+/** Oscillates the shape's scale between two absolute values, looping forever. */
+export interface ScalePingPongAnimation {
+  enabled: boolean;
+  startScale: number;
+  endScale: number;
+  /** Full back-and-forth cycles per second. */
+  speed: number;
+}
+
 export interface ShapeAnimations {
   strobe: StrobeAnimation;
   colorSlide: ColorSlideAnimation;
   pan: PanAnimation;
+  rotation: RotationAnimation;
+  scalePingPong: ScalePingPongAnimation;
 }
 
 /** Rotation and scale applied about a shape's centre, leaving its geometry untouched. */

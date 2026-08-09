@@ -39,7 +39,7 @@ export function ShapeAnimationControls({ animations, hasMedia, onUpdate }: Shape
     onUpdate({ animations: { ...animations, ...part } });
   }
 
-  const { strobe, colorSlide, pan } = animations;
+  const { strobe, colorSlide, pan, rotation, scalePingPong } = animations;
 
   return (
     <div className="animation-controls">
@@ -107,6 +107,84 @@ export function ShapeAnimationControls({ animations, hasMedia, onUpdate }: Shape
               value={colorSlide.target}
               onChange={(target) => patch({ colorSlide: { ...colorSlide, target } })}
             />
+          </>
+        )}
+      </div>
+
+      <div className="param-group">
+        <label className="checkbox-label">
+          <input
+            type="checkbox"
+            checked={rotation.enabled}
+            onChange={(e) => patch({ rotation: { ...rotation, enabled: e.target.checked } })}
+          />
+          Rotate
+        </label>
+        {rotation.enabled && (
+          <div className="field-label">
+            <span>Speed ({rotation.speed.toFixed(2)} turn/s)</span>
+            <input
+              type="range"
+              min={-2}
+              max={2}
+              step={0.05}
+              value={rotation.speed}
+              onChange={(e) => patch({ rotation: { ...rotation, speed: Number(e.target.value) } })}
+            />
+          </div>
+        )}
+      </div>
+
+      <div className="param-group">
+        <label className="checkbox-label">
+          <input
+            type="checkbox"
+            checked={scalePingPong.enabled}
+            onChange={(e) => patch({ scalePingPong: { ...scalePingPong, enabled: e.target.checked } })}
+          />
+          Scale ping-pong
+        </label>
+        {scalePingPong.enabled && (
+          <>
+            <div className="field-label">
+              <span>Start size ({scalePingPong.startScale.toFixed(2)}×)</span>
+              <input
+                type="range"
+                min={0.1}
+                max={4}
+                step={0.05}
+                value={scalePingPong.startScale}
+                onChange={(e) =>
+                  patch({ scalePingPong: { ...scalePingPong, startScale: Number(e.target.value) } })
+                }
+              />
+            </div>
+            <div className="field-label">
+              <span>End size ({scalePingPong.endScale.toFixed(2)}×)</span>
+              <input
+                type="range"
+                min={0.1}
+                max={4}
+                step={0.05}
+                value={scalePingPong.endScale}
+                onChange={(e) =>
+                  patch({ scalePingPong: { ...scalePingPong, endScale: Number(e.target.value) } })
+                }
+              />
+            </div>
+            <div className="field-label">
+              <span>Speed ({scalePingPong.speed.toFixed(2)})</span>
+              <input
+                type="range"
+                min={0.05}
+                max={4}
+                step={0.05}
+                value={scalePingPong.speed}
+                onChange={(e) =>
+                  patch({ scalePingPong: { ...scalePingPong, speed: Number(e.target.value) } })
+                }
+              />
+            </div>
           </>
         )}
       </div>

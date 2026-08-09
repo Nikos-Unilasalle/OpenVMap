@@ -5,6 +5,8 @@ import {
   hexToTint,
   isStrobeOn,
   panOffset,
+  pingPongScale,
+  rotationSpin,
   sawtooth,
   shiftHue,
   triangle,
@@ -128,5 +130,65 @@ describe("affects", () => {
   test("a specific target excludes the other part", () => {
     expect(affects({ target: "media" }, "stroke")).toBe(false);
     expect(affects({ target: "stroke" }, "media")).toBe(false);
+  });
+});
+
+describe("rotationSpin", () => {
+  test("returns no offset when disabled", () => {
+    expect(rotationSpin(3, { enabled: false, speed: 1 })).toBe(0);
+  });
+
+  test("completes a full turn (2π) after one period", () => {
+    const spin = { enabled: true, speed: 1 };
+
+    expect(rotationSpin(0, spin)).toBeCloseTo(0);
+    expect(rotationSpin(0.5, spin)).toBeCloseTo(Math.PI);
+    expect(rotationSpin(1, spin)).toBeCloseTo(0);
+  });
+
+  test("spins the other way for a negative speed", () => {
+    const spin = { enabled: true, speed: -1 };
+
+    // A negative speed a quarter-cycle in should be three quarters short of a
+    // full turn in the positive direction — i.e. mirrored, not just negated
+    // to a value outside [0, 2π).
+    expect(rotationSpin(0.25, spin)).toBeCloseTo((3 / 4) * 2 * Math.PI);
+  });
+
+  test("never spins at zero speed", () => {
+    expect(rotationSpin(5, { enabled: true, speed: 0 })).toBe(0);
+  });
+});
+
+describe("pingPongScale", () => {
+  // Mirrors triangle()'s own timing, which colorSlide's ping-pong already
+  // relies on: the rising half takes 1/speed seconds to peak, so a full
+  // there-and-back cycle takes 2/speed seconds, not 1/speed.
+  const scale = { enabled: true, startScale: 1, endScale: 2, speed: 1 };
+
+  test("starts at the start size", () => {
+    expect(pingPongScale(0, scale)).toBeCloseTo(1);
+  });
+
+  test("is midway between the two sizes partway through the rise", () => {
+    expect(pingPongScale(0.5, scale)).toBeCloseTo(1.5);
+  });
+
+  test("reaches the end size at the peak, one period in", () => {
+    expect(pingPongScale(1, scale)).toBeCloseTo(2);
+  });
+
+  test("returns to the start size after a full there-and-back cycle", () => {
+    expect(pingPongScale(2, scale)).toBeCloseTo(1);
+  });
+
+  test("holds the start size when disabled", () => {
+    expect(pingPongScale(0.5, { ...scale, enabled: false })).toBeCloseTo(1);
+  });
+
+  test("supports an end size smaller than the start size", () => {
+    const shrink = { enabled: true, startScale: 2, endScale: 0.5, speed: 1 };
+
+    expect(pingPongScale(1, shrink)).toBeCloseTo(0.5);
   });
 });

@@ -26,6 +26,8 @@ export const DEFAULT_ANIMATIONS: ShapeAnimations = {
   strobe: { enabled: false, frequency: 4, target: "both" },
   colorSlide: { enabled: false, speed: 0.2, pingPong: false, target: "both" },
   pan: { enabled: false, axis: "horizontal", speed: 0.2 },
+  rotation: { enabled: false, speed: 0.25 },
+  scalePingPong: { enabled: false, startScale: 1, endScale: 1.3, speed: 0.5 },
 };
 
 function commonFields(name: string, ctx: FactoryContext) {

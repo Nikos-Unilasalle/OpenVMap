@@ -71,6 +71,13 @@ describe("normalizeProject", () => {
     expect(shape?.animations.strobe.enabled).toBe(false);
     expect(shape?.animations.colorSlide.pingPong).toBe(false);
     expect(shape?.animations.pan.axis).toBe("horizontal");
+    expect(shape?.animations.rotation).toEqual({ enabled: false, speed: 0.25 });
+    expect(shape?.animations.scalePingPong).toEqual({
+      enabled: false,
+      startScale: 1,
+      endScale: 1.3,
+      speed: 0.5,
+    });
   });
 
   test("keeps animation settings that were already saved", () => {
@@ -90,6 +97,8 @@ describe("normalizeProject", () => {
                 strobe: { enabled: true, frequency: 12, target: "stroke" },
                 colorSlide: { enabled: true, speed: 1.5, pingPong: true, target: "media" },
                 pan: { enabled: true, axis: "vertical", speed: -0.4 },
+                rotation: { enabled: true, speed: -0.6 },
+                scalePingPong: { enabled: true, startScale: 0.5, endScale: 2.5, speed: 1.2 },
               },
             },
           ],
@@ -101,6 +110,13 @@ describe("normalizeProject", () => {
     expect(shape?.glow.intensity).toBe(0.8);
     expect(shape?.animations.strobe).toEqual({ enabled: true, frequency: 12, target: "stroke" });
     expect(shape?.animations.pan).toEqual({ enabled: true, axis: "vertical", speed: -0.4 });
+    expect(shape?.animations.rotation).toEqual({ enabled: true, speed: -0.6 });
+    expect(shape?.animations.scalePingPong).toEqual({
+      enabled: true,
+      startScale: 0.5,
+      endScale: 2.5,
+      speed: 1.2,
+    });
   });
 
   test("defaults the transform on shapes saved before rotation and scale existed", () => {

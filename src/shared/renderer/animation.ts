@@ -1,4 +1,10 @@
-import { ColorSlideAnimation, PanAnimation, StrobeAnimation } from "../types";
+import {
+  ColorSlideAnimation,
+  PanAnimation,
+  RotationAnimation,
+  ScalePingPongAnimation,
+  StrobeAnimation,
+} from "../types";
 
 /**
  * Animation values are derived from the wall clock rather than accumulated
@@ -118,4 +124,22 @@ export function panOffset(elapsedSeconds: number, pan: PanAnimation): number {
 
 export function affects(target: { target: "media" | "stroke" | "both" }, part: "media" | "stroke"): boolean {
   return target.target === "both" || target.target === part;
+}
+
+/**
+ * Radians to add on top of the shape's own (static) rotation for a continuous
+ * spin. `sawtooth` already handles a negative speed correctly (JS `Math.floor`
+ * is well-defined for negative inputs), so no separate sign-flip is needed
+ * here the way {@link panOffset} needs one.
+ */
+export function rotationSpin(elapsedSeconds: number, rotation: RotationAnimation): number {
+  if (!rotation.enabled || rotation.speed === 0) return 0;
+  return sawtooth(elapsedSeconds, rotation.speed) * 2 * Math.PI;
+}
+
+/** Oscillates between the animation's two absolute scale values, looping forever. */
+export function pingPongScale(elapsedSeconds: number, scale: ScalePingPongAnimation): number {
+  if (!scale.enabled) return scale.startScale;
+  const t = triangle(elapsedSeconds, scale.speed);
+  return scale.startScale + (scale.endScale - scale.startScale) * t;
 }

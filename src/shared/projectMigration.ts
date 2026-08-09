@@ -87,6 +87,8 @@ function animations(value: unknown): ShapeAnimations {
   const strobe = asRecord(raw.strobe) ?? {};
   const colorSlide = asRecord(raw.colorSlide) ?? {};
   const pan = asRecord(raw.pan) ?? {};
+  const rotation = asRecord(raw.rotation) ?? {};
+  const scalePingPong = asRecord(raw.scalePingPong) ?? {};
 
   return {
     strobe: {
@@ -104,6 +106,16 @@ function animations(value: unknown): ShapeAnimations {
       enabled: bool(pan.enabled, false),
       axis: pan.axis === "vertical" ? "vertical" : "horizontal",
       speed: num(pan.speed, DEFAULT_ANIMATIONS.pan.speed),
+    },
+    rotation: {
+      enabled: bool(rotation.enabled, false),
+      speed: num(rotation.speed, DEFAULT_ANIMATIONS.rotation.speed),
+    },
+    scalePingPong: {
+      enabled: bool(scalePingPong.enabled, false),
+      startScale: num(scalePingPong.startScale, DEFAULT_ANIMATIONS.scalePingPong.startScale) || 1,
+      endScale: num(scalePingPong.endScale, DEFAULT_ANIMATIONS.scalePingPong.endScale) || 1,
+      speed: num(scalePingPong.speed, DEFAULT_ANIMATIONS.scalePingPong.speed),
     },
   };
 }
