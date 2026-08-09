@@ -10,7 +10,7 @@ Built with Tauri 2, React, TypeScript and PixiJS 8.
 
 ## Features
 
-- **Media bin** — images, video, audio and exported cables.gl patches; drag in from Finder or the OS file picker
+- **Media bin** — images (including SVG), video, audio and exported cables.gl patches; drag in from Finder or the OS file picker
 - **Shapes** — rectangles and text blocks with 4-corner warp plus curved edge midpoints (Coons patch), ellipses, bezier polygons and colour line strokes
 - **Per-shape source** — a media file or a solid colour, each with its own crop, opacity, blend mode and optional outline
 - **Text** — font, size, alignment and colour, warped through the same corner-pin mesh so it maps onto a surface

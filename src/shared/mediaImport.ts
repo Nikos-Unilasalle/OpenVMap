@@ -3,8 +3,9 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import { v4 as uuid } from "uuid";
 import { MediaAsset, MediaType } from "./types";
 import { validateCableExport } from "./renderer/cablePatch";
+import { isSvgPath, parseSvgAspectRatio } from "./svg";
 
-const IMAGE_EXT = ["png", "jpg", "jpeg", "gif", "webp", "bmp"];
+const IMAGE_EXT = ["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg"];
 const VIDEO_EXT = ["mp4", "mov", "webm", "mkv", "avi"];
 const AUDIO_EXT = ["mp3", "wav", "ogg", "flac", "aac", "m4a"];
 
@@ -100,6 +101,19 @@ const DEFAULT_ASPECT_RATIO = 16 / 9;
 /** Natural width/height ratio of image/video media, for sizing a new shape. Falls back to 16:9. */
 export async function getMediaAspectRatio(media: MediaAsset): Promise<number> {
   const url = resolveMediaUrl(media);
+
+  if (media.type === "image" && isSvgPath(media.filePath)) {
+    // <img>.naturalWidth/Height is not trustworthy here: a browser reports a
+    // flat 300×150 for an SVG that only declares a viewBox, regardless of its
+    // actual proportions. Read the ratio from the markup instead.
+    try {
+      const svgText = await (await fetch(url)).text();
+      return parseSvgAspectRatio(svgText) ?? DEFAULT_ASPECT_RATIO;
+    } catch {
+      return DEFAULT_ASPECT_RATIO;
+    }
+  }
+
   if (media.type === "image") {
     return new Promise((resolve) => {
       const img = new Image();

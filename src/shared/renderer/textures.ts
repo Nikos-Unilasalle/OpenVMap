@@ -1,6 +1,7 @@
 import { Assets, Texture } from "pixi.js";
 import { MediaAsset } from "../types";
 import { loadCablePatch } from "./cablePatch";
+import { isSvgPath, resolveSvgRasterSize } from "../svg";
 
 const cache = new Map<string, Texture>();
 const pending = new Map<string, Promise<Texture>>();
@@ -12,6 +13,19 @@ export function getCachedTexture(mediaId: string): Texture | null {
 
 export function getLiveCanvasMediaIds(): ReadonlySet<string> {
   return liveCanvasMediaIds;
+}
+
+/**
+ * Rasterises an SVG at a fixed, generous pixel size rather than whatever Pixi's
+ * default loader would pick. Left to its own devices the loader uses the
+ * image's natural size — which the browser reports as a flat 300×150 for any
+ * SVG that only declares a viewBox — so most vector imports would come out
+ * blurry the moment they are scaled up on a projected surface.
+ */
+async function loadSvgTexture(srcUrl: string): Promise<Texture> {
+  const svgText = await (await fetch(srcUrl)).text();
+  const { width, height } = resolveSvgRasterSize(svgText);
+  return Assets.load<Texture>({ src: srcUrl, data: { width, height, resolution: 1 } });
 }
 
 export async function loadMediaTexture(media: MediaAsset, srcUrl: string): Promise<Texture> {
@@ -28,7 +42,9 @@ export async function loadMediaTexture(media: MediaAsset, srcUrl: string): Promi
       ? loadCablePatch(media.id, media.filePath)
       : media.type === "video"
         ? Assets.load<Texture>({ src: srcUrl, data: { loop: true, muted: true, autoPlay: true } })
-        : Assets.load<Texture>(srcUrl);
+        : isSvgPath(media.filePath)
+          ? loadSvgTexture(srcUrl)
+          : Assets.load<Texture>(srcUrl);
 
   const promise = load.then((texture) => {
     cache.set(media.id, texture);
