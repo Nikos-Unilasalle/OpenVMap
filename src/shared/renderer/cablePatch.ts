@@ -2,20 +2,33 @@ import { exists, readTextFile } from "@tauri-apps/plugin-fs";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { Texture } from "pixi.js";
 
+interface CablesPatchOptions {
+  /** Inlined patch graph, used by single-file exports. */
+  patch?: unknown;
+  /** Patch JSON URL, used by exports that ship the graph separately. */
+  patchFile?: string;
+  prefixAssetPath: string;
+  assetPath: string;
+  jsPath: string;
+  glCanvasId: string;
+  glCanvasResizeToWindow: boolean;
+  canvas: Record<string, boolean>;
+  onError: (...args: unknown[]) => void;
+}
+
 declare global {
   interface Window {
     CABLES?: {
-      Patch: new (options: {
-        patchFile?: string;
-        patch?: unknown;
-        prefixAssetPath: string;
-        glCanvasId: string;
-        onError: (err: unknown) => void;
-        onFinishedLoading: () => void;
-      }) => unknown;
+      Patch: new (options: CablesPatchOptions) => unknown;
+      /** Set by single-file exports once their bundle has evaluated. */
+      exportedPatch?: unknown;
     };
   }
 }
+
+/** Exports signal readiness with this DOM event rather than via script onload. */
+const CABLES_READY_EVENT = "CABLES.jsLoaded";
+const READY_TIMEOUT_MS = 15000;
 
 const CANVAS_WIDTH = 1280;
 const CANVAS_HEIGHT = 720;
@@ -47,6 +60,9 @@ interface CableExportLayout {
   /** Patch JSON path relative to the export folder, when the export ships one. */
   patchFile: string | null;
   assetPrefix: string;
+  /** Folders CABLES resolves lazily loaded assets and ops against. */
+  assetPath: string;
+  jsPath: string;
   /** Canvas element id the export's own bootstrap expects to find. */
   canvasId: string;
 }
@@ -56,6 +72,16 @@ interface CableExportLayout {
  * export mode and version. index.html is the reference implementation the
  * export ships with, so the layout is read from it rather than assumed.
  */
+/**
+ * Reads a `key: "value"` option out of the export's bootstrap. The leading
+ * boundary matters: without it `assetPath` also matches inside
+ * `prefixAssetPath` and picks up the wrong value.
+ */
+function readOption(html: string, key: string): string | null {
+  const re = new RegExp(`(?:^|[\\s,{])["']?${key}["']?\\s*:\\s*["']([^"']*)["']`, "i");
+  return re.exec(html)?.[1] ?? null;
+}
+
 export function parseCableIndexHtml(html: string): CableExportLayout {
   const scripts: string[] = [];
   const scriptRe = /<script[^>]*\ssrc=["']([^"']+)["']/gi;
@@ -64,11 +90,39 @@ export function parseCableIndexHtml(html: string): CableExportLayout {
     if (!/^https?:\/\//i.test(src)) scripts.push(src);
   }
 
-  const patchFile = /patchFile\s*:\s*["']([^"']+)["']/i.exec(html)?.[1] ?? null;
-  const assetPrefix = /prefixAssetPath\s*:\s*["']([^"']*)["']/i.exec(html)?.[1] ?? "";
   const canvasId = /<canvas[^>]*\sid=["']([^"']+)["']/i.exec(html)?.[1] ?? "glcanvas";
 
-  return { scripts, patchFile, assetPrefix, canvasId };
+  return {
+    scripts,
+    patchFile: readOption(html, "patchFile"),
+    assetPrefix: readOption(html, "prefixAssetPath") ?? "",
+    assetPath: readOption(html, "assetPath") ?? "assets/",
+    jsPath: readOption(html, "jsPath") ?? "js/",
+    canvasId,
+  };
+}
+
+/**
+ * Exports load their bundle with `async` and announce readiness with a DOM
+ * event, so script onload alone does not mean the runtime is usable. Resolves
+ * anyway on timeout so a non-standard export still gets a chance to render.
+ */
+function waitForCablesRuntime(): Promise<void> {
+  if (window.CABLES?.exportedPatch) return Promise.resolve();
+
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      document.removeEventListener(CABLES_READY_EVENT, onReady);
+      resolve();
+    }, READY_TIMEOUT_MS);
+
+    function onReady() {
+      clearTimeout(timer);
+      resolve();
+    }
+
+    document.addEventListener(CABLES_READY_EVENT, onReady, { once: true });
+  });
 }
 
 async function readLayout(folderPath: string): Promise<CableExportLayout> {
@@ -124,40 +178,57 @@ export async function loadCablePatch(mediaId: string, folderPath: string): Promi
   canvas.id = layout.canvasId;
   canvas.width = CANVAS_WIDTH;
   canvas.height = CANVAS_HEIGHT;
-  // Kept inside the viewport but fully transparent: a canvas parked far
-  // off-screen can be skipped by the compositor and never produce pixels.
+  // Kept inside the viewport but invisible: a canvas parked far off-screen can
+  // be skipped by the compositor and never produce pixels. It keeps its full
+  // pixel size because the texture samples the drawing buffer.
   canvas.style.cssText =
-    "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none;z-index:-1";
+    "position:fixed;top:0;left:0;opacity:0;pointer-events:none;z-index:-1";
   canvas.dataset.openvmapMedia = mediaId;
   document.body.appendChild(canvas);
+
+  // Registered before the scripts run so a fast export cannot fire it first.
+  const runtimeReady = waitForCablesRuntime();
 
   for (const script of layout.scripts) {
     await loadScript(convertFileSrc(joinPath(folderPath, script)));
   }
+  await runtimeReady;
 
   if (!window.CABLES) {
     canvas.remove();
     throw new Error("the CABLES runtime did not register after loading the export's scripts");
   }
 
+  const inlinePatch = window.CABLES.exportedPatch;
+  if (!inlinePatch && !layout.patchFile) {
+    canvas.remove();
+    throw new Error("the export provides neither an inlined patch nor a patch file");
+  }
+
   try {
-    // Exports that inline their patch omit patchFile; CABLES then uses the
-    // patch its ops bundle registered on itself.
     new window.CABLES.Patch({
-      ...(layout.patchFile ? { patchFile: convertFileSrc(joinPath(folderPath, layout.patchFile)) } : {}),
+      // Single-file exports inline the graph on the runtime; older ones ship
+      // it as JSON alongside.
+      ...(inlinePatch
+        ? { patch: inlinePatch }
+        : { patchFile: convertFileSrc(joinPath(folderPath, layout.patchFile!)) }),
       prefixAssetPath: convertFileSrc(joinPath(folderPath, layout.assetPrefix)),
+      assetPath: convertFileSrc(joinPath(folderPath, layout.assetPath)),
+      jsPath: convertFileSrc(joinPath(folderPath, layout.jsPath)),
       glCanvasId: canvas.id,
-      onError: (err) => console.error("cables patch error", err),
-      onFinishedLoading: () => {},
+      // The canvas is a texture source at a fixed size, not a page-filling view.
+      glCanvasResizeToWindow: false,
+      canvas: { alpha: true, premultipliedAlpha: true },
+      onError: (...args) => console.error("cables patch error", ...args),
     });
   } catch (err) {
     canvas.remove();
     throw err instanceof Error ? err : new Error(String(err));
   }
 
-  // The texture is returned straight away rather than waiting on
-  // onFinishedLoading: not every export invokes it, and waiting would leave the
-  // shape stuck on its fill colour forever. The per-frame source.update() picks
-  // up the patch's output as soon as it starts drawing.
+  // Returned straight away rather than waiting on onFinishedLoading: not every
+  // export invokes it, and waiting would leave the shape stuck on its fill
+  // colour forever. The per-frame source.update() picks the patch's output up
+  // as soon as it starts drawing.
   return Texture.from(canvas);
 }
