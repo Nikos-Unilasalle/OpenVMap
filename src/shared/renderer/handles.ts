@@ -5,13 +5,13 @@ import {
   Crop,
   LineShape,
   Point,
+  QuadShape,
   RectShape,
   Shape,
-  TextShape,
 } from "../types";
 import { boundingBox } from "./shapes";
 import { isShiftHeld, onShiftChange } from "./shiftKeyTracker";
-import { localToWorld, shapeCenter, worldToLocal } from "./transform";
+import { localToWorld, shapeCenter, withPivot, worldToLocal } from "./transform";
 
 const HANDLE_RADIUS = 7;
 const CORNER_COLOR = 0x5b8def;
@@ -97,9 +97,27 @@ function buildMoveHandle(
   local: Point,
   canPan: boolean,
   ctx: HandleContext,
-  onTranslate: (delta: Point) => void,
-  onPan?: (delta: Point) => void,
+  shape: Shape,
+  onUpdate: (patch: Partial<Shape>) => void,
+  geometryPatch: (delta: Point) => Partial<Shape>,
+  cropPatch?: (delta: Point) => Partial<Shape>,
 ): Graphics {
+  // A frozen pivot travels with the shape, otherwise moving a rotated shape
+  // would swing it around a point left behind.
+  function onTranslate(delta: Point) {
+    const pivot = shape.transform.pivot;
+    onUpdate({
+      ...geometryPatch(delta),
+      ...(pivot
+        ? { transform: { ...shape.transform, pivot: { x: pivot.x + delta.x, y: pivot.y + delta.y } } }
+        : {}),
+    });
+  }
+
+  function onPan(delta: Point) {
+    if (cropPatch) onUpdate(cropPatch(delta));
+  }
+
   const handle = new Graphics();
 
   function redraw() {
@@ -188,9 +206,9 @@ function buildTransformGizmos(
     (world) => {
       // The knob starts directly above the centre, which is -90° in atan2 terms.
       const angle = Math.atan2(world.y - center.y, world.x - center.x) + Math.PI / 2;
-      onUpdate({ transform: { ...shape.transform, rotation: angle } });
+      onUpdate({ transform: withPivot(shape, { rotation: angle }) });
     },
-    () => onUpdate({ transform: { ...shape.transform, rotation: 0 } }),
+    () => onUpdate({ transform: withPivot(shape, { rotation: 0 }) }),
   );
 
   const scaleLocal = { x: center.x + radius, y: center.y + radius };
@@ -203,9 +221,9 @@ function buildTransformGizmos(
     (world) => {
       const factor = Math.hypot(world.x - center.x, world.y - center.y) / baseDistance;
       const next = Math.max(0.05, factor);
-      onUpdate({ transform: { ...shape.transform, scaleX: next, scaleY: next } });
+      onUpdate({ transform: withPivot(shape, { scaleX: next, scaleY: next }) });
     },
-    () => onUpdate({ transform: { ...shape.transform, scaleX: 1, scaleY: 1 } }),
+    () => onUpdate({ transform: withPivot(shape, { scaleX: 1, scaleY: 1 }) }),
   );
 
   return [rotate, scale];
@@ -231,10 +249,14 @@ function panCrop(crop: Crop, delta: Point, refWidth: number, refHeight: number):
   };
 }
 
-function buildRectHandles(
-  shape: RectShape,
+/**
+ * Corner and edge handles for a corner-pinned quad. Rect and text share these:
+ * text is warped through the same mesh so it can be mapped onto a surface.
+ */
+function buildQuadHandles(
+  shape: QuadShape,
   ctx: HandleContext,
-  onUpdate: (patch: Partial<RectShape>) => void,
+  onUpdate: (patch: Partial<QuadShape>) => void,
 ): Graphics[] {
   const handles: Graphics[] = [];
   const [tl, tr, br, bl] = shape.corners;
@@ -276,16 +298,20 @@ function buildRectHandles(
   handles.push(
     buildMoveHandle(
       ctx.center,
-      true,
+      shape.type === "rect",
       ctx,
-      (delta) => {
-        const corners = shape.corners.map((c) => shiftPoint(c, delta)) as RectShape["corners"];
-        const edgeMidpoints = Object.fromEntries(
+      shape,
+      onUpdate as (patch: Partial<Shape>) => void,
+      (delta) => ({
+        corners: shape.corners.map((c) => shiftPoint(c, delta)) as RectShape["corners"],
+        edgeMidpoints: Object.fromEntries(
           Object.entries(shape.edgeMidpoints).map(([key, p]) => [key, shiftPoint(p as Point, delta)]),
-        );
-        onUpdate({ corners, edgeMidpoints });
-      },
-      (delta) => onUpdate({ crop: panCrop(shape.crop, delta, box.width, box.height) }),
+        ),
+      }),
+      // Text has no media to pan, so Shift-drag stays a plain move for it.
+      shape.type === "rect"
+        ? (delta) => ({ crop: panCrop(shape.crop, delta, box.width, box.height) })
+        : undefined,
     ),
   );
 
@@ -301,8 +327,10 @@ function buildCircleHandles(
     shape.center,
     true,
     ctx,
-    (delta) => onUpdate({ center: shiftPoint(shape.center, delta) }),
-    (delta) => onUpdate({ crop: panCrop(shape.crop, delta, shape.radiusX * 2, shape.radiusY * 2) }),
+    shape,
+    onUpdate as (patch: Partial<Shape>) => void,
+    (delta) => ({ center: shiftPoint(shape.center, delta) }),
+    (delta) => ({ crop: panCrop(shape.crop, delta, shape.radiusX * 2, shape.radiusY * 2) }),
   );
 
   const rx = placeAt(drawHandle(MIDPOINT_COLOR), { x: shape.center.x + shape.radiusX, y: shape.center.y }, ctx);
@@ -346,8 +374,10 @@ function buildBezierHandles(
       ctx.center,
       true,
       ctx,
-      (delta) => onUpdate({ points: shape.points.map((p) => shiftPoint(p, delta)) }),
-      (delta) => onUpdate({ crop: panCrop(shape.crop, delta, box.width, box.height) }),
+      shape,
+      onUpdate as (patch: Partial<Shape>) => void,
+      (delta) => ({ points: shape.points.map((p) => shiftPoint(p, delta)) }),
+      (delta) => ({ crop: panCrop(shape.crop, delta, box.width, box.height) }),
     ),
   ];
 }
@@ -359,20 +389,13 @@ function buildLineHandles(
 ): Graphics[] {
   return [
     ...buildPointHandles(shape.points, ctx, (points) => onUpdate({ points })),
-    buildMoveHandle(ctx.center, false, ctx, (delta) =>
-      onUpdate({ points: shape.points.map((p) => shiftPoint(p, delta)) }),
-    ),
-  ];
-}
-
-function buildTextHandles(
-  shape: TextShape,
-  ctx: HandleContext,
-  onUpdate: (patch: Partial<TextShape>) => void,
-): Graphics[] {
-  return [
-    buildMoveHandle(shape.position, false, ctx, (delta) =>
-      onUpdate({ position: shiftPoint(shape.position, delta) }),
+    buildMoveHandle(
+      ctx.center,
+      false,
+      ctx,
+      shape,
+      onUpdate as (patch: Partial<Shape>) => void,
+      (delta) => ({ points: shape.points.map((p) => shiftPoint(p, delta)) }),
     ),
   ];
 }
@@ -394,15 +417,13 @@ export function buildHandles(
 
   const container = new Container();
   const handles =
-    shape.type === "rect"
-      ? buildRectHandles(shape, ctx, onUpdate as (patch: Partial<RectShape>) => void)
+    shape.type === "rect" || shape.type === "text"
+      ? buildQuadHandles(shape, ctx, onUpdate as (patch: Partial<QuadShape>) => void)
       : shape.type === "circle"
         ? buildCircleHandles(shape, ctx, onUpdate as (patch: Partial<CircleShape>) => void)
         : shape.type === "bezier"
           ? buildBezierHandles(shape, ctx, onUpdate as (patch: Partial<BezierShape>) => void)
-          : shape.type === "line"
-            ? buildLineHandles(shape, ctx, onUpdate as (patch: Partial<LineShape>) => void)
-            : buildTextHandles(shape, ctx, onUpdate as (patch: Partial<TextShape>) => void);
+          : buildLineHandles(shape, ctx, onUpdate as (patch: Partial<LineShape>) => void);
 
   for (const handle of [...handles, ...buildTransformGizmos(shape, ctx, onUpdate)]) {
     container.addChild(handle);

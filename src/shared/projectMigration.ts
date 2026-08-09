@@ -129,6 +129,7 @@ function transform(value: unknown): ShapeTransform {
     // A zero scale would collapse the shape and make it undraggable.
     scaleX: num(raw.scaleX, 1) || 1,
     scaleY: num(raw.scaleY, 1) || 1,
+    pivot: asRecord(raw.pivot) ? point(raw.pivot, { x: 0, y: 0 }) : null,
   };
 }
 
@@ -143,6 +144,28 @@ function mediaBinding(raw: Raw) {
   };
 }
 
+/** Corner-pinned quad geometry, shared by rect and text shapes. */
+function quadGeometry(raw: Raw, cx: number, cy: number) {
+  const corners = pointList(raw.corners, []);
+  const fallback: [Point, Point, Point, Point] = [
+    { x: cx - 100, y: cy - 100 },
+    { x: cx + 100, y: cy - 100 },
+    { x: cx + 100, y: cy + 100 },
+    { x: cx - 100, y: cy + 100 },
+  ];
+
+  const midRaw = asRecord(raw.edgeMidpoints) ?? {};
+  const edgeMidpoints: Record<string, Point> = {};
+  for (const key of ["top", "right", "bottom", "left"] as const) {
+    if (midRaw[key]) edgeMidpoints[key] = point(midRaw[key], { x: 0, y: 0 });
+  }
+
+  return {
+    corners: corners.length === 4 ? (corners as [Point, Point, Point, Point]) : fallback,
+    edgeMidpoints,
+  };
+}
+
 function normalizeShape(value: unknown, canvasWidth: number, canvasHeight: number): Shape | null {
   const raw = asRecord(value);
   if (!raw) return null;
@@ -151,27 +174,13 @@ function normalizeShape(value: unknown, canvasWidth: number, canvasHeight: numbe
   const cy = canvasHeight / 2;
 
   switch (raw.type) {
-    case "rect": {
-      const corners = pointList(raw.corners, []);
-      const fallback: [Point, Point, Point, Point] = [
-        { x: cx - 100, y: cy - 100 },
-        { x: cx + 100, y: cy - 100 },
-        { x: cx + 100, y: cy + 100 },
-        { x: cx - 100, y: cy + 100 },
-      ];
-      const midRaw = asRecord(raw.edgeMidpoints) ?? {};
-      const edgeMidpoints: Record<string, Point> = {};
-      for (const key of ["top", "right", "bottom", "left"] as const) {
-        if (midRaw[key]) edgeMidpoints[key] = point(midRaw[key], { x: 0, y: 0 });
-      }
+    case "rect":
       return {
         ...shapeCommon(raw, "Rect"),
         ...mediaBinding(raw),
+        ...quadGeometry(raw, cx, cy),
         type: "rect",
-        corners: corners.length === 4 ? (corners as [Point, Point, Point, Point]) : fallback,
-        edgeMidpoints,
       };
-    }
     case "circle":
       return {
         ...shapeCommon(raw, "Circle"),
@@ -207,8 +216,8 @@ function normalizeShape(value: unknown, canvasWidth: number, canvasHeight: numbe
     case "text":
       return {
         ...shapeCommon(raw, "Text"),
+        ...quadGeometry(raw, cx, cy),
         type: "text",
-        position: point(raw.position, { x: cx, y: cy }),
         text: str(raw.text, "Text"),
         fontFamily: str(raw.fontFamily, FONT_FAMILIES[0]),
         fontSize: num(raw.fontSize, Math.round(canvasHeight * 0.12)),

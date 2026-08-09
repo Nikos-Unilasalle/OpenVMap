@@ -352,6 +352,11 @@
   cursor: default;
 }
 
+.scene-list-actions button.danger:hover:not(:disabled) {
+  border-color: #ef4444;
+  color: #ef4444;
+}
+
 .media-drag-ghost {
   position: fixed;
   z-index: 1000;

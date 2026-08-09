@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { confirm } from "@tauri-apps/plugin-dialog";
 import { useProjectStore } from "../shared/store";
 import { SceneRenderer } from "../shared/renderer/SceneRenderer";
 import { startBroadcasting } from "../shared/ipc";
@@ -21,6 +22,7 @@ export function MainWindow() {
   const updateScene = useProjectStore((s) => s.updateScene);
   const goLive = useProjectStore((s) => s.goLive);
   const duplicateScene = useProjectStore((s) => s.duplicateScene);
+  const removeScene = useProjectStore((s) => s.removeScene);
   const updateShape = useProjectStore((s) => s.updateShape);
   const selectedShapeId = useProjectStore((s) => s.selectedShapeId);
   const selectShape = useProjectStore((s) => s.selectShape);
@@ -66,6 +68,22 @@ export function MainWindow() {
   function handleAddScene() {
     const id = addScene(`Scene ${project.scenes.length + 1}`);
     setEditingSceneId(id);
+  }
+
+  async function handleDeleteScene() {
+    if (!editingScene) return;
+    const isLive = editingScene.id === project.activeSceneId;
+    const confirmed = await confirm(
+      isLive
+        ? `Delete "${editingScene.name}"? It is currently live — the output will go black.`
+        : `Delete "${editingScene.name}" and its ${editingScene.shapes.length} shape(s)?`,
+      { title: "Delete scene", kind: "warning" },
+    );
+    if (!confirmed) return;
+
+    const remaining = project.scenes.filter((s) => s.id !== editingScene.id);
+    removeScene(editingScene.id);
+    setEditingSceneId(remaining[0]?.id ?? null);
   }
 
   return (
@@ -115,6 +133,14 @@ export function MainWindow() {
               title="Duplicate the scene being edited"
             >
               Duplicate
+            </button>
+            <button
+              className="danger"
+              disabled={!editingScene}
+              onClick={handleDeleteScene}
+              title="Delete the scene being edited"
+            >
+              Delete
             </button>
           </div>
         </section>

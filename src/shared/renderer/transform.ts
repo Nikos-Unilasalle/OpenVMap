@@ -1,6 +1,11 @@
 import { Point, Shape, ShapeTransform } from "../types";
 
-export const IDENTITY_TRANSFORM: ShapeTransform = { rotation: 0, scaleX: 1, scaleY: 1 };
+export const IDENTITY_TRANSFORM: ShapeTransform = {
+  rotation: 0,
+  scaleX: 1,
+  scaleY: 1,
+  pivot: null,
+};
 
 export function isIdentity(t: ShapeTransform): boolean {
   return t.rotation === 0 && t.scaleX === 1 && t.scaleY === 1;
@@ -14,22 +19,33 @@ function averagePoint(points: Point[]): Point {
   };
 }
 
-/**
- * The point a shape rotates and scales about. Geometry stays in untransformed
- * scene coordinates, so this is derived rather than stored.
- */
-export function shapeCenter(shape: Shape): Point {
+/** Geometric middle of a shape, ignoring any transform. */
+export function derivedCenter(shape: Shape): Point {
   switch (shape.type) {
     case "rect":
+    case "text":
       return averagePoint(shape.corners);
     case "circle":
       return shape.center;
     case "bezier":
     case "line":
       return averagePoint(shape.points);
-    case "text":
-      return shape.position;
   }
+}
+
+/**
+ * The point a shape rotates and scales about: the pivot frozen when the
+ * transform was applied, or the geometric middle while untransformed.
+ */
+export function shapeCenter(shape: Shape): Point {
+  return shape.transform.pivot ?? derivedCenter(shape);
+}
+
+/** Patches a transform, freezing the pivot the first time one is applied. */
+export function withPivot(shape: Shape, patch: Partial<ShapeTransform>): ShapeTransform {
+  const next = { ...shape.transform, ...patch };
+  if (isIdentity(next)) return { ...next, pivot: null };
+  return { ...next, pivot: next.pivot ?? derivedCenter(shape) };
 }
 
 /** Applies a shape's rotation and scale about its centre. */

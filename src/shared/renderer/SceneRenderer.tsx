@@ -13,6 +13,20 @@ import { buildHandles } from "./handles";
 import { getCachedTexture, getLiveCanvasMediaIds, getVideoElement, loadMediaTexture } from "./textures";
 import { computeCanvasFit } from "./fit";
 
+interface ShapeEntry {
+  shape: Shape;
+  display: Container;
+  animate: ShapeAnimator | null;
+  ownedTexture: Texture | null;
+}
+
+/** Removes a shape's display and frees any texture it generated for itself. */
+function disposeEntry(layer: Container, entry: ShapeEntry): void {
+  layer.removeChild(entry.display);
+  entry.display.destroy({ children: true });
+  entry.ownedTexture?.destroy(true);
+}
+
 interface SceneRendererProps {
   scene: Scene | null;
   mediaMap: Record<string, MediaAsset>;
@@ -48,9 +62,7 @@ export function SceneRenderer({
   const appRef = useRef<Application | null>(null);
   const layerRef = useRef<Container | null>(null);
   const handleLayerRef = useRef<Container | null>(null);
-  const displaysRef = useRef<
-    Map<string, { shape: Shape; display: Container; animate: ShapeAnimator | null }>
-  >(new Map());
+  const displaysRef = useRef<Map<string, ShapeEntry>>(new Map());
   const canvasSizeRef = useRef({ width: canvasWidth, height: canvasHeight });
   canvasSizeRef.current = { width: canvasWidth, height: canvasHeight };
   const tickerCleanupRef = useRef<(() => void) | null>(null);
@@ -154,20 +166,18 @@ export function SceneRenderer({
       const existing = displaysRef.current.get(shape.id);
       if (existing && existing.shape === shape) continue;
 
-      if (existing) {
-        layer.removeChild(existing.display);
-        existing.display.destroy({ children: true });
-      }
+      if (existing) disposeEntry(layer, existing);
 
       const media = isMediaBound(shape) && shape.mediaId ? mediaMap[shape.mediaId] : null;
       const texture = media ? getCachedTexture(media.id) : null;
-      const { display, animate } = buildShapeDisplay(
+      const built = buildShapeDisplay(
         shape,
         texture,
         interactive ? onSelectShape : undefined,
+        appRef.current?.renderer,
       );
-      layer.addChild(display);
-      displaysRef.current.set(shape.id, { shape, display, animate });
+      layer.addChild(built.display);
+      displaysRef.current.set(shape.id, { shape, ...built });
 
       if (media && !texture) {
         loadMediaTexture(media, resolveMediaUrl(media))
@@ -181,8 +191,7 @@ export function SceneRenderer({
 
     for (const [id, entry] of displaysRef.current) {
       if (!seen.has(id)) {
-        layer.removeChild(entry.display);
-        entry.display.destroy({ children: true });
+        disposeEntry(layer, entry);
         displaysRef.current.delete(id);
       }
     }
@@ -221,15 +230,15 @@ export function SceneRenderer({
     const layer = layerRef.current;
     const entry = displaysRef.current.get(shapeId);
     if (!layer || !entry) return;
-    layer.removeChild(entry.display);
-    entry.display.destroy({ children: true });
-    const { display, animate } = buildShapeDisplay(
+    disposeEntry(layer, entry);
+    const built = buildShapeDisplay(
       entry.shape,
       texture,
       interactive ? onSelectShape : undefined,
+      appRef.current?.renderer,
     );
-    layer.addChild(display);
-    displaysRef.current.set(shapeId, { shape: entry.shape, display, animate });
+    layer.addChild(built.display);
+    displaysRef.current.set(shapeId, { shape: entry.shape, ...built });
   }
 
   return <div ref={hostRef} style={{ width: "100%", height: "100%" }} />;

@@ -57,6 +57,12 @@ export interface ShapeTransform {
   rotation: number;
   scaleX: number;
   scaleY: number;
+  /**
+   * Fixed pivot in scene coordinates, captured when a transform is first
+   * applied. Deriving it from the geometry instead would make it drift while a
+   * handle is dragged, so the shape would slide away from the pointer.
+   */
+  pivot: Point | null;
 }
 
 interface ShapeCommon {
@@ -112,17 +118,24 @@ export interface LineShape extends ShapeCommon {
 
 export type TextAlign = "left" | "center" | "right";
 
-/** Text is a vector object: it carries a colour and font, not a media binding. */
+/**
+ * Text lives in a corner-pinned quad exactly like a rect, so it can be warped
+ * onto a mapped surface. Its content is rendered to a texture rather than bound
+ * from the media bin.
+ */
 export interface TextShape extends ShapeCommon {
   type: "text";
-  /** Centre of the text block, so rotation and scale pivot naturally. */
-  position: Point;
+  corners: [Point, Point, Point, Point];
+  edgeMidpoints: Partial<Record<"top" | "right" | "bottom" | "left", Point>>;
   text: string;
   fontFamily: string;
   fontSize: number;
   color: string;
   align: TextAlign;
 }
+
+/** Shapes whose geometry is a corner-pinned quad. */
+export type QuadShape = RectShape | TextShape;
 
 export type Shape = RectShape | CircleShape | BezierShape | LineShape | TextShape;
 

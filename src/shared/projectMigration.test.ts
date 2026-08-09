@@ -110,7 +110,7 @@ describe("normalizeProject", () => {
       scenes: [{ id: "s1", shapes: [{ id: "l1", type: "line", points: [] }], audioTracks: [] }],
     });
 
-    expect(project?.scenes[0].shapes[0].transform).toEqual({ rotation: 0, scaleX: 1, scaleY: 1 });
+    expect(project?.scenes[0].shapes[0].transform).toEqual({ rotation: 0, scaleX: 1, scaleY: 1, pivot: null });
   });
 
   test("repairs a zero scale, which would collapse the shape", () => {
@@ -126,7 +126,7 @@ describe("normalizeProject", () => {
       ],
     });
 
-    expect(project?.scenes[0].shapes[0].transform).toEqual({ rotation: 1, scaleX: 1, scaleY: 2 });
+    expect(project?.scenes[0].shapes[0].transform).toEqual({ rotation: 1, scaleX: 1, scaleY: 2, pivot: null });
   });
 
   test("restores a text shape with its font settings", () => {

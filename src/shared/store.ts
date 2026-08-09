@@ -60,22 +60,26 @@ const DUPLICATE_OFFSET = 30;
 function offsetShape(shape: Shape, delta: number): Shape {
   const move = (p: Point): Point => ({ x: p.x + delta, y: p.y + delta });
 
+  const withPivot = <T extends Shape>(next: T): T =>
+    shape.transform.pivot
+      ? { ...next, transform: { ...shape.transform, pivot: move(shape.transform.pivot) } }
+      : next;
+
   switch (shape.type) {
     case "rect":
-      return {
+    case "text":
+      return withPivot({
         ...shape,
         corners: shape.corners.map(move) as [Point, Point, Point, Point],
         edgeMidpoints: Object.fromEntries(
           Object.entries(shape.edgeMidpoints).map(([key, p]) => [key, move(p as Point)]),
         ),
-      };
+      });
     case "circle":
-      return { ...shape, center: move(shape.center) };
+      return withPivot({ ...shape, center: move(shape.center) });
     case "bezier":
     case "line":
-      return { ...shape, points: shape.points.map(move) };
-    case "text":
-      return { ...shape, position: move(shape.position) };
+      return withPivot({ ...shape, points: shape.points.map(move) });
   }
 }
 

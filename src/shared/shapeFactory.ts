@@ -155,10 +155,20 @@ export const FONT_FAMILIES = [
 ];
 
 export function createText(ctx: FactoryContext): TextShape {
+  const w = ctx.canvasWidth * 0.4;
+  const h = ctx.canvasHeight * 0.15;
+  const cx = ctx.canvasWidth / 2;
+  const cy = ctx.canvasHeight / 2;
   return {
     ...commonFields("Text", ctx),
     type: "text",
-    position: { x: ctx.canvasWidth / 2, y: ctx.canvasHeight / 2 },
+    corners: [
+      { x: cx - w / 2, y: cy - h / 2 },
+      { x: cx + w / 2, y: cy - h / 2 },
+      { x: cx + w / 2, y: cy + h / 2 },
+      { x: cx - w / 2, y: cy + h / 2 },
+    ],
+    edgeMidpoints: {},
     text: "Text",
     fontFamily: FONT_FAMILIES[0],
     fontSize: Math.round(ctx.canvasHeight * 0.12),
