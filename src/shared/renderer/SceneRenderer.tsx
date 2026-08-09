@@ -11,20 +11,21 @@ import {
 import { ShapeAnimator, buildShapeDisplay } from "./shapes";
 import { buildHandles } from "./handles";
 import { getCachedTexture, getLiveCanvasMediaIds, getVideoElement, loadMediaTexture } from "./textures";
+import { releaseTextTexture } from "./textTextures";
 import { computeCanvasFit } from "./fit";
 
 interface ShapeEntry {
   shape: Shape;
   display: Container;
   animate: ShapeAnimator | null;
-  ownedTexture: Texture | null;
+  textTextureKeyUsed: string | null;
 }
 
-/** Removes a shape's display and frees any texture it generated for itself. */
+/** Removes a shape's display and drops its claim on any cached text texture. */
 function disposeEntry(layer: Container, entry: ShapeEntry): void {
   layer.removeChild(entry.display);
   entry.display.destroy({ children: true });
-  entry.ownedTexture?.destroy(true);
+  if (entry.textTextureKeyUsed) releaseTextTexture(entry.textTextureKeyUsed);
 }
 
 interface SceneRendererProps {
@@ -166,16 +167,18 @@ export function SceneRenderer({
       const existing = displaysRef.current.get(shape.id);
       if (existing && existing.shape === shape) continue;
 
-      if (existing) disposeEntry(layer, existing);
-
       const media = isMediaBound(shape) && shape.mediaId ? mediaMap[shape.mediaId] : null;
       const texture = media ? getCachedTexture(media.id) : null;
+      // Built before the old entry is released: releasing first would drop the
+      // shared text texture's last reference and destroy the very texture the
+      // rebuild is about to reuse.
       const built = buildShapeDisplay(
         shape,
         texture,
         interactive ? onSelectShape : undefined,
         appRef.current?.renderer,
       );
+      if (existing) disposeEntry(layer, existing);
       layer.addChild(built.display);
       displaysRef.current.set(shape.id, { shape, ...built });
 
@@ -230,13 +233,13 @@ export function SceneRenderer({
     const layer = layerRef.current;
     const entry = displaysRef.current.get(shapeId);
     if (!layer || !entry) return;
-    disposeEntry(layer, entry);
     const built = buildShapeDisplay(
       entry.shape,
       texture,
       interactive ? onSelectShape : undefined,
       appRef.current?.renderer,
     );
+    disposeEntry(layer, entry);
     layer.addChild(built.display);
     displaysRef.current.set(shapeId, { shape: entry.shape, ...built });
   }

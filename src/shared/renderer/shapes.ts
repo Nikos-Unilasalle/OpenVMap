@@ -4,8 +4,6 @@ import {
   MeshSimple,
   Renderer,
   Sprite,
-  Text,
-  TextStyle,
   Texture,
   TilingSprite,
 } from "pixi.js";
@@ -13,6 +11,7 @@ import { GlowFilter } from "pixi-filters";
 import { Crop, PanAxis, Point, Shape } from "../types";
 import { buildCornerPinMesh, buildWarpedPerimeter } from "./warp";
 import { isIdentity, shapeCenter } from "./transform";
+import { acquireTextTexture, textTextureKey } from "./textTextures";
 import { affects, colorSlideTurns, hexToTint, isStrobeOn, panOffset, shiftHue } from "./animation";
 
 const GLOW_MAX_DISTANCE = 40;
@@ -20,8 +19,6 @@ const GLOW_MAX_STRENGTH = 4;
 /** Saturated starting hue for colourising media, which has no colour of its own. */
 const COLORIZE_BASE = "#ff0000";
 const FULL_CROP: Crop = { x: 0, y: 0, width: 1, height: 1 };
-/** Supersampling for text textures, so warped text stays crisp when enlarged. */
-const TEXT_TEXTURE_RESOLUTION = 2;
 
 /** Traces a shape's outline onto a Graphics, without filling or stroking it. */
 type PathTracer = (g: Graphics) => void;
@@ -132,26 +129,6 @@ function buildMeshPanUpdater(mesh: MeshSimple, texture: Texture, baseUvs: Float3
   };
 }
 
-/**
- * Rasterises a text shape. Drawn in white so the mesh's tint carries the colour,
- * which keeps the colour-slide animation a per-frame tint change.
- */
-function renderTextToTexture(shape: Extract<Shape, { type: "text" }>, renderer: Renderer): Texture {
-  const label = new Text({
-    text: shape.text || " ",
-    style: new TextStyle({
-      fontFamily: shape.fontFamily,
-      fontSize: shape.fontSize,
-      fill: 0xffffff,
-      align: shape.align,
-    }),
-  });
-
-  const texture = renderer.generateTexture({ target: label, resolution: TEXT_TEXTURE_RESOLUTION });
-  label.destroy();
-  return texture;
-}
-
 function addOutline(outer: Container, tracePath: PathTracer, width: number, color: string): Graphics {
   const outline = new Graphics();
   tracePath(outline);
@@ -223,15 +200,15 @@ export function buildShapeDisplay(
   texture: Texture | null,
   onSelect?: (shapeId: string) => void,
   renderer?: Renderer,
-): { display: Container; animate: ShapeAnimator | null; ownedTexture: Texture | null } {
+): { display: Container; animate: ShapeAnimator | null; textTextureKeyUsed: string | null } {
   const outer = new Container();
   let body: Container | null = null;
   let outline: Graphics | null = null;
   let panUpdater: PanUpdater | null = null;
   let baseMediaColor = "#ffffff";
   let baseStrokeColor = "#ffffff";
-  /** Texture this display generated itself and must dispose of. */
-  let ownedTexture: Texture | null = null;
+  /** Cached text texture this display holds a reference to, if any. */
+  let textTextureKeyUsed: string | null = null;
 
   if (shape.type === "line") {
     const stroke = new Graphics();
@@ -245,12 +222,13 @@ export function buildShapeDisplay(
     baseMediaColor = shape.color;
 
     // Rendered to a texture so the corner-pin mesh can warp it: a Text object
-    // cannot be deformed directly.
-    ownedTexture = renderer ? renderTextToTexture(shape, renderer) : null;
-
-    if (ownedTexture) {
+    // cannot be deformed directly. The texture is cached by appearance, so
+    // dragging a corner reuses it instead of re-rasterising every frame.
+    if (renderer) {
+      const textTexture = acquireTextTexture(shape, renderer);
+      textTextureKeyUsed = textTextureKey(shape);
       const { positions, uvs, indices } = buildCornerPinMesh(shape.corners, shape.edgeMidpoints, FULL_CROP);
-      const mesh = new MeshSimple({ texture: ownedTexture, vertices: positions, uvs, indices });
+      const mesh = new MeshSimple({ texture: textTexture, vertices: positions, uvs, indices });
       mesh.tint = hexToTint(shape.color);
       outer.addChild(mesh);
       body = mesh;
@@ -328,6 +306,6 @@ export function buildShapeDisplay(
   return {
     display: outer,
     animate: buildAnimator(shape, { body, outline, panUpdater }, baseMediaColor, baseStrokeColor),
-    ownedTexture,
+    textTextureKeyUsed,
   };
 }
