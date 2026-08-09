@@ -1,6 +1,13 @@
 import { useProjectStore } from "../shared/store";
-import { MediaAsset, Scene } from "../shared/types";
-import { addPointTo, createBezier, createCircle, createLine, createRect } from "../shared/shapeFactory";
+import { MediaAsset, Scene, isMediaBound } from "../shared/types";
+import {
+  addPointTo,
+  createBezier,
+  createCircle,
+  createLine,
+  createRect,
+  createText,
+} from "../shared/shapeFactory";
 import { ShapeMediaBinding } from "./ShapeMediaBinding";
 import { ShapeAppearance } from "./ShapeAppearance";
 import { ShapeOutline } from "./ShapeOutline";
@@ -9,6 +16,8 @@ import { ShapeAnimationControls } from "./ShapeAnimationControls";
 import { ColorField } from "./ColorField";
 import { ShapeList } from "./ShapeList";
 import { CollapsibleSection } from "./CollapsibleSection";
+import { ShapeTransformControls } from "./ShapeTransformControls";
+import { TextControls } from "./TextControls";
 
 interface ShapeToolbarProps {
   scene: Scene;
@@ -36,15 +45,15 @@ export function ShapeToolbar({
   const ctx = { canvasWidth, canvasHeight, existingCount: scene.shapes.length };
   const selectedShape = scene.shapes.find((s) => s.id === selectedShapeId) ?? null;
 
-  function handleAdd(kind: "rect" | "circle" | "bezier" | "line") {
-    const shape =
-      kind === "rect"
-        ? createRect(ctx)
-        : kind === "circle"
-          ? createCircle(ctx)
-          : kind === "bezier"
-            ? createBezier(ctx)
-            : createLine(ctx);
+  function handleAdd(kind: "rect" | "circle" | "bezier" | "line" | "text") {
+    const factories = {
+      rect: createRect,
+      circle: createCircle,
+      bezier: createBezier,
+      line: createLine,
+      text: createText,
+    };
+    const shape = factories[kind](ctx);
     addShape(scene.id, shape);
     onSelectShape(shape.id);
   }
@@ -78,6 +87,7 @@ export function ShapeToolbar({
           <button onClick={() => handleAdd("circle")}>+ Circle</button>
           <button onClick={() => handleAdd("bezier")}>+ Bezier</button>
           <button onClick={() => handleAdd("line")}>+ Line</button>
+          <button onClick={() => handleAdd("text")}>+ Text</button>
         </div>
 
         <ShapeList
@@ -102,18 +112,26 @@ export function ShapeToolbar({
         <>
           <CollapsibleSection id="appearance" title={`Appearance — ${selectedShape.name}`}>
             <ShapeAppearance shape={selectedShape} onUpdate={patchSelected} />
-            {selectedShape.type === "line" ? (
+            {selectedShape.type === "line" && (
               <ColorField
                 label="Colour"
                 value={selectedShape.color}
                 onChange={(color) => patchSelected({ color })}
               />
-            ) : (
+            )}
+            {selectedShape.type === "text" && (
+              <TextControls shape={selectedShape} onUpdate={patchSelected} />
+            )}
+            {isMediaBound(selectedShape) && (
               <ShapeMediaBinding shape={selectedShape} media={media} onUpdate={patchSelected} />
             )}
           </CollapsibleSection>
 
-          {selectedShape.type !== "line" && (
+          <CollapsibleSection id="transform" title="Transform" defaultOpen={false}>
+            <ShapeTransformControls transform={selectedShape.transform} onUpdate={patchSelected} />
+          </CollapsibleSection>
+
+          {isMediaBound(selectedShape) && (
             <CollapsibleSection id="outline" title="Outline" defaultOpen={false}>
               <ShapeOutline shape={selectedShape} onUpdate={patchSelected} />
             </CollapsibleSection>
@@ -126,7 +144,7 @@ export function ShapeToolbar({
           <CollapsibleSection id="animation" title="Animation" defaultOpen={false}>
             <ShapeAnimationControls
               animations={selectedShape.animations}
-              hasMedia={selectedShape.type !== "line"}
+              hasMedia={isMediaBound(selectedShape)}
               onUpdate={patchSelected}
             />
           </CollapsibleSection>

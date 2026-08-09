@@ -9,6 +9,7 @@ import {
   Shape,
   TransitionState,
   createEmptyProject,
+  isMediaBound,
 } from "./types";
 
 interface ProjectStore {
@@ -73,6 +74,8 @@ function offsetShape(shape: Shape, delta: number): Shape {
     case "bezier":
     case "line":
       return { ...shape, points: shape.points.map(move) };
+    case "text":
+      return { ...shape, position: move(shape.position) };
   }
 }
 
@@ -110,7 +113,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
         scenes: state.project.scenes.map((scene) => ({
           ...scene,
           shapes: scene.shapes.map((shape) =>
-            shape.type !== "line" && shape.mediaId === mediaId ? { ...shape, mediaId: null } : shape,
+            isMediaBound(shape) && shape.mediaId === mediaId ? { ...shape, mediaId: null } : shape,
           ),
           audioTracks: scene.audioTracks.filter((track) => track.mediaId !== mediaId),
         })),

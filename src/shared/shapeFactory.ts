@@ -7,7 +7,9 @@ import {
   Point,
   RectShape,
   ShapeAnimations,
+  TextShape,
 } from "./types";
+import { IDENTITY_TRANSFORM } from "./renderer/transform";
 
 const DEFAULT_CROP = { x: 0, y: 0, width: 1, height: 1 };
 export const DEFAULT_FILL_COLOR = "#3d4452";
@@ -35,6 +37,7 @@ function commonFields(name: string, ctx: FactoryContext) {
     visible: true,
     glow: DEFAULT_GLOW,
     animations: DEFAULT_ANIMATIONS,
+    transform: IDENTITY_TRANSFORM,
   };
 }
 
@@ -137,6 +140,30 @@ export function createRectForMedia(
       { x: center.x - w / 2, y: center.y + h / 2 },
     ],
     edgeMidpoints: {},
+  };
+}
+
+export const FONT_FAMILIES = [
+  "Roboto",
+  "Helvetica",
+  "Arial",
+  "Georgia",
+  "Times New Roman",
+  "Courier New",
+  "Impact",
+  "Verdana",
+];
+
+export function createText(ctx: FactoryContext): TextShape {
+  return {
+    ...commonFields("Text", ctx),
+    type: "text",
+    position: { x: ctx.canvasWidth / 2, y: ctx.canvasHeight / 2 },
+    text: "Text",
+    fontFamily: FONT_FAMILIES[0],
+    fontSize: Math.round(ctx.canvasHeight * 0.12),
+    color: "#ffffff",
+    align: "center",
   };
 }
 

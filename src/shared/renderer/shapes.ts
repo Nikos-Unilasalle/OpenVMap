@@ -1,7 +1,8 @@
-import { Container, Graphics, MeshSimple, Sprite, Texture, TilingSprite } from "pixi.js";
+import { Container, Graphics, MeshSimple, Sprite, Text, TextStyle, Texture, TilingSprite } from "pixi.js";
 import { GlowFilter } from "pixi-filters";
 import { Crop, PanAxis, Point, Shape } from "../types";
 import { buildCornerPinMesh, buildWarpedPerimeter } from "./warp";
+import { isIdentity, shapeCenter } from "./transform";
 import { affects, colorSlideTurns, hexToTint, isStrobeOn, panOffset, shiftHue } from "./animation";
 
 const GLOW_MAX_DISTANCE = 40;
@@ -204,6 +205,22 @@ export function buildShapeDisplay(
     outer.addChild(stroke);
     outline = stroke;
     baseStrokeColor = shape.color;
+  } else if (shape.type === "text") {
+    const label = new Text({
+      text: shape.text,
+      style: new TextStyle({
+        fontFamily: shape.fontFamily,
+        fontSize: shape.fontSize,
+        fill: 0xffffff,
+        align: shape.align,
+      }),
+    });
+    label.tint = hexToTint(shape.color);
+    label.anchor.set(0.5);
+    label.position.set(shape.position.x, shape.position.y);
+    outer.addChild(label);
+    body = label;
+    baseMediaColor = shape.color;
   } else {
     const wrapMedia = shape.animations.pan.enabled;
     // Media is tinted from a fully saturated base: rotating the hue of white
@@ -248,6 +265,16 @@ export function buildShapeDisplay(
     if (shape.strokeEnabled) {
       outline = addOutline(outer, tracePath, shape.strokeWidth, shape.strokeColor);
     }
+  }
+
+  // Rotation and scale are a display transform about the shape's centre, so the
+  // stored geometry stays in plain scene coordinates.
+  if (!isIdentity(shape.transform)) {
+    const center = shapeCenter(shape);
+    outer.pivot.set(center.x, center.y);
+    outer.position.set(center.x, center.y);
+    outer.rotation = shape.transform.rotation;
+    outer.scale.set(shape.transform.scaleX, shape.transform.scaleY);
   }
 
   outer.alpha = shape.opacity;

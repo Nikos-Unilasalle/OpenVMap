@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Application, Container, Texture } from "pixi.js";
-import { DEFAULT_CANVAS_HEIGHT, DEFAULT_CANVAS_WIDTH, MediaAsset, Scene, Shape } from "../types";
+import {
+  DEFAULT_CANVAS_HEIGHT,
+  DEFAULT_CANVAS_WIDTH,
+  MediaAsset,
+  Scene,
+  Shape,
+  isMediaBound,
+} from "../types";
 import { ShapeAnimator, buildShapeDisplay } from "./shapes";
 import { buildHandles } from "./handles";
 import { getCachedTexture, getLiveCanvasMediaIds, getVideoElement, loadMediaTexture } from "./textures";
@@ -152,7 +159,7 @@ export function SceneRenderer({
         existing.display.destroy({ children: true });
       }
 
-      const media = shape.type !== "line" && shape.mediaId ? mediaMap[shape.mediaId] : null;
+      const media = isMediaBound(shape) && shape.mediaId ? mediaMap[shape.mediaId] : null;
       const texture = media ? getCachedTexture(media.id) : null;
       const { display, animate } = buildShapeDisplay(
         shape,
@@ -184,7 +191,7 @@ export function SceneRenderer({
   useEffect(() => {
     if (!scene) return;
     for (const shape of scene.shapes) {
-      if (shape.type === "line" || !shape.mediaId) continue;
+      if (!isMediaBound(shape) || !shape.mediaId) continue;
       const media = mediaMap[shape.mediaId];
       if (media?.type !== "video") continue;
       const video = getVideoElement(media.id);

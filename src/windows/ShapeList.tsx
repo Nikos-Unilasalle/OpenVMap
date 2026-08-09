@@ -6,6 +6,7 @@ const TYPE_LABEL: Record<Shape["type"], string> = {
   circle: "Circle",
   bezier: "Bezier",
   line: "Line",
+  text: "Text",
 };
 
 /** Pointer travel before a press is treated as a drag rather than a click. */

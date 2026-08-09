@@ -13,9 +13,16 @@ import {
   Project,
   Scene,
   Shape,
+  ShapeTransform,
   TransitionEasing,
 } from "./types";
-import { DEFAULT_ANIMATIONS, DEFAULT_FILL_COLOR, DEFAULT_GLOW } from "./shapeFactory";
+import {
+  DEFAULT_ANIMATIONS,
+  DEFAULT_FILL_COLOR,
+  DEFAULT_GLOW,
+  FONT_FAMILIES,
+} from "./shapeFactory";
+import { IDENTITY_TRANSFORM } from "./renderer/transform";
 
 type Raw = Record<string, unknown>;
 
@@ -110,6 +117,18 @@ function shapeCommon(raw: Raw, defaultName: string) {
     visible: bool(raw.visible, true),
     glow: glow(raw.glow),
     animations: animations(raw.animations),
+    transform: transform(raw.transform),
+  };
+}
+
+function transform(value: unknown): ShapeTransform {
+  const raw = asRecord(value);
+  if (!raw) return IDENTITY_TRANSFORM;
+  return {
+    rotation: num(raw.rotation, 0),
+    // A zero scale would collapse the shape and make it undraggable.
+    scaleX: num(raw.scaleX, 1) || 1,
+    scaleY: num(raw.scaleY, 1) || 1,
   };
 }
 
@@ -184,6 +203,17 @@ function normalizeShape(value: unknown, canvasWidth: number, canvasHeight: numbe
           { x: cx - 100, y: cy },
           { x: cx + 100, y: cy },
         ]),
+      };
+    case "text":
+      return {
+        ...shapeCommon(raw, "Text"),
+        type: "text",
+        position: point(raw.position, { x: cx, y: cy }),
+        text: str(raw.text, "Text"),
+        fontFamily: str(raw.fontFamily, FONT_FAMILIES[0]),
+        fontSize: num(raw.fontSize, Math.round(canvasHeight * 0.12)),
+        color: str(raw.color, "#ffffff"),
+        align: raw.align === "left" || raw.align === "right" ? raw.align : "center",
       };
     default:
       return null;

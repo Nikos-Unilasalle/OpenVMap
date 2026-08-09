@@ -51,6 +51,14 @@ export interface ShapeAnimations {
   pan: PanAnimation;
 }
 
+/** Rotation and scale applied about a shape's centre, leaving its geometry untouched. */
+export interface ShapeTransform {
+  /** Radians. */
+  rotation: number;
+  scaleX: number;
+  scaleY: number;
+}
+
 interface ShapeCommon {
   id: string;
   name: string;
@@ -59,6 +67,7 @@ interface ShapeCommon {
   visible: boolean;
   glow: Glow;
   animations: ShapeAnimations;
+  transform: ShapeTransform;
 }
 
 interface MediaBinding {
@@ -101,7 +110,28 @@ export interface LineShape extends ShapeCommon {
   color: string;
 }
 
-export type Shape = RectShape | CircleShape | BezierShape | LineShape;
+export type TextAlign = "left" | "center" | "right";
+
+/** Text is a vector object: it carries a colour and font, not a media binding. */
+export interface TextShape extends ShapeCommon {
+  type: "text";
+  /** Centre of the text block, so rotation and scale pivot naturally. */
+  position: Point;
+  text: string;
+  fontFamily: string;
+  fontSize: number;
+  color: string;
+  align: TextAlign;
+}
+
+export type Shape = RectShape | CircleShape | BezierShape | LineShape | TextShape;
+
+/** Shapes that can carry a media source, a crop and an outline. */
+export type MediaBoundShape = RectShape | CircleShape | BezierShape;
+
+export function isMediaBound(shape: Shape): shape is MediaBoundShape {
+  return shape.type === "rect" || shape.type === "circle" || shape.type === "bezier";
+}
 
 export type MediaType = "image" | "video" | "audio" | "cable";
 

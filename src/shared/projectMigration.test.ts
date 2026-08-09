@@ -103,6 +103,78 @@ describe("normalizeProject", () => {
     expect(shape?.animations.pan).toEqual({ enabled: true, axis: "vertical", speed: -0.4 });
   });
 
+  test("defaults the transform on shapes saved before rotation and scale existed", () => {
+    const project = normalizeProject({
+      name: "Old",
+      media: [],
+      scenes: [{ id: "s1", shapes: [{ id: "l1", type: "line", points: [] }], audioTracks: [] }],
+    });
+
+    expect(project?.scenes[0].shapes[0].transform).toEqual({ rotation: 0, scaleX: 1, scaleY: 1 });
+  });
+
+  test("repairs a zero scale, which would collapse the shape", () => {
+    const project = normalizeProject({
+      name: "P",
+      media: [],
+      scenes: [
+        {
+          id: "s1",
+          audioTracks: [],
+          shapes: [{ id: "c1", type: "circle", transform: { rotation: 1, scaleX: 0, scaleY: 2 } }],
+        },
+      ],
+    });
+
+    expect(project?.scenes[0].shapes[0].transform).toEqual({ rotation: 1, scaleX: 1, scaleY: 2 });
+  });
+
+  test("restores a text shape with its font settings", () => {
+    const project = normalizeProject({
+      name: "P",
+      media: [],
+      scenes: [
+        {
+          id: "s1",
+          audioTracks: [],
+          shapes: [
+            {
+              id: "t1",
+              type: "text",
+              text: "Hello",
+              fontFamily: "Georgia",
+              fontSize: 64,
+              color: "#00ff00",
+              align: "left",
+              position: { x: 10, y: 20 },
+            },
+          ],
+        },
+      ],
+    });
+    const shape = project?.scenes[0].shapes[0];
+
+    expect(shape).toMatchObject({
+      type: "text",
+      text: "Hello",
+      fontFamily: "Georgia",
+      fontSize: 64,
+      color: "#00ff00",
+      align: "left",
+    });
+  });
+
+  test("gives a text shape sane defaults when fields are missing", () => {
+    const project = normalizeProject({
+      name: "P",
+      media: [],
+      scenes: [{ id: "s1", audioTracks: [], shapes: [{ id: "t1", type: "text" }] }],
+    });
+    const shape = project?.scenes[0].shapes[0];
+
+    expect(shape).toMatchObject({ text: "Text", align: "center", fontFamily: "Roboto" });
+  });
+
   test("gives a rect with corrupt corners a usable fallback quad", () => {
     const project = normalizeProject({
       name: "P",

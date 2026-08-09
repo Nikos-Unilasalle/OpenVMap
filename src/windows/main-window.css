@@ -705,6 +705,33 @@
   gap: 10px;
 }
 
+.text-input {
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  padding: 6px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-family: inherit;
+  resize: vertical;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.param-group > button {
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  padding: 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.param-group > button:hover {
+  border-color: var(--accent);
+}
+
 .color-presets {
   display: flex;
   gap: 4px;
