@@ -2,6 +2,7 @@ import { v4 as uuid } from "uuid";
 import { BezierShape, CircleShape, LineShape, Point, RectShape } from "./types";
 
 const DEFAULT_CROP = { x: 0, y: 0, width: 1, height: 1 };
+export const DEFAULT_FILL_COLOR = "#3d4452";
 
 interface FactoryContext {
   canvasWidth: number;
@@ -24,6 +25,7 @@ function mediaBoundFields(name: string, ctx: FactoryContext) {
     ...commonFields(name, ctx),
     mediaId: null,
     crop: DEFAULT_CROP,
+    fillColor: DEFAULT_FILL_COLOR,
     strokeEnabled: false,
     strokeColor: "#ffffff",
     strokeWidth: 3,

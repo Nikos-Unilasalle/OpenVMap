@@ -142,6 +142,31 @@
   background: color-mix(in srgb, var(--accent) 12%, var(--bg-tertiary));
 }
 
+.shape-list li {
+  border-top: 2px solid transparent;
+}
+
+.shape-list li.dragging {
+  opacity: 0.4;
+}
+
+.shape-list li.drop-target {
+  border-top-color: var(--accent);
+}
+
+.shape-list li button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.shape-grip {
+  color: var(--text-tertiary);
+  cursor: grab;
+  font-size: 11px;
+  line-height: 1;
+}
+
 .shape-toolbar-selected {
   display: flex;
   flex-direction: column;

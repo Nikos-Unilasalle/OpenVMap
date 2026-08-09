@@ -29,6 +29,7 @@ interface ProjectStore {
   addShape: (sceneId: string, shape: Shape) => void;
   updateShape: (sceneId: string, shapeId: string, patch: Partial<Shape>) => void;
   removeShape: (sceneId: string, shapeId: string) => void;
+  reorderShapes: (sceneId: string, orderedShapeIds: string[]) => void;
   selectShape: (shapeId: string | null) => void;
 
   addAudioTrack: (sceneId: string, mediaId: string) => void;
@@ -178,6 +179,24 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
         ...scene,
         shapes: scene.shapes.filter((s) => s.id !== shapeId),
       })),
+    })),
+
+  /**
+   * Rewrites a scene's paint order. `orderedShapeIds` is in back-to-front order;
+   * ids that no longer exist are ignored and any shape the caller omitted keeps
+   * its place at the back, so a stale list can never drop a shape.
+   */
+  reorderShapes: (sceneId, orderedShapeIds) =>
+    set((state) => ({
+      project: mapScene(state.project, sceneId, (scene) => {
+        const byId = new Map(scene.shapes.map((shape) => [shape.id, shape]));
+        const reordered = orderedShapeIds
+          .map((id) => byId.get(id))
+          .filter((shape): shape is Shape => shape !== undefined);
+        const reorderedIds = new Set(reordered.map((shape) => shape.id));
+        const untouched = scene.shapes.filter((shape) => !reorderedIds.has(shape.id));
+        return { ...scene, shapes: [...untouched, ...reordered] };
+      }),
     })),
 
   selectShape: (shapeId) => set({ selectedShapeId: shapeId }),

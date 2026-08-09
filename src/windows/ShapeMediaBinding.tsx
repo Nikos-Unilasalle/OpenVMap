@@ -1,4 +1,5 @@
 import { BezierShape, CircleShape, Crop, MediaAsset, RectShape } from "../shared/types";
+import { ColorField } from "./ColorField";
 
 const DEFAULT_CROP: Crop = { x: 0, y: 0, width: 1, height: 1 };
 
@@ -35,6 +36,14 @@ export function ShapeMediaBinding({ shape, media, onUpdate }: ShapeMediaBindingP
           ))}
         </select>
       </label>
+
+      {!shape.mediaId && (
+        <ColorField
+          label="Fill colour"
+          value={shape.fillColor}
+          onChange={(fillColor) => onUpdate({ fillColor })}
+        />
+      )}
 
       {shape.mediaId && (
         <div className="crop-editor">

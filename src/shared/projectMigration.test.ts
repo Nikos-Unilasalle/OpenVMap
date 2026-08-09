@@ -46,6 +46,19 @@ describe("normalizeProject", () => {
     expect(shape).toMatchObject({ strokeEnabled: false, strokeColor: "#ffffff", strokeWidth: 3 });
   });
 
+  test("defaults the fill colour on shapes saved before solid fills existed", () => {
+    const project = normalizeProject({
+      name: "Old",
+      media: [],
+      scenes: [
+        { id: "s1", shapes: [{ id: "c1", type: "circle", center: { x: 0, y: 0 } }], audioTracks: [] },
+      ],
+    });
+    const shape = project?.scenes[0].shapes[0];
+
+    expect(shape && "fillColor" in shape && shape.fillColor).toBe("#3d4452");
+  });
+
   test("gives a rect with corrupt corners a usable fallback quad", () => {
     const project = normalizeProject({
       name: "P",

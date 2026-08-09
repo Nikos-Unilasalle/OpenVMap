@@ -12,6 +12,7 @@ import {
   Shape,
   TransitionEasing,
 } from "./types";
+import { DEFAULT_FILL_COLOR } from "./shapeFactory";
 
 type Raw = Record<string, unknown>;
 
@@ -70,6 +71,7 @@ function mediaBinding(raw: Raw) {
   return {
     mediaId: typeof raw.mediaId === "string" ? raw.mediaId : null,
     crop: crop(raw.crop),
+    fillColor: str(raw.fillColor, DEFAULT_FILL_COLOR),
     strokeEnabled: bool(raw.strokeEnabled, false),
     strokeColor: str(raw.strokeColor, "#ffffff"),
     strokeWidth: num(raw.strokeWidth, 3),

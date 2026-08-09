@@ -23,6 +23,8 @@ interface ShapeCommon {
 interface MediaBinding {
   mediaId: string | null;
   crop: Crop;
+  /** Solid fill used when no media is bound. */
+  fillColor: string;
 }
 
 interface Outline {

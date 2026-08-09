@@ -5,13 +5,7 @@ import { ShapeMediaBinding } from "./ShapeMediaBinding";
 import { ShapeAppearance } from "./ShapeAppearance";
 import { ShapeOutline } from "./ShapeOutline";
 import { ColorField } from "./ColorField";
-
-const TYPE_LABEL: Record<string, string> = {
-  rect: "Rect",
-  circle: "Circle",
-  bezier: "Bezier",
-  line: "Line",
-};
+import { ShapeList } from "./ShapeList";
 
 interface ShapeToolbarProps {
   scene: Scene;
@@ -33,6 +27,7 @@ export function ShapeToolbar({
   const addShape = useProjectStore((s) => s.addShape);
   const removeShape = useProjectStore((s) => s.removeShape);
   const updateShape = useProjectStore((s) => s.updateShape);
+  const reorderShapes = useProjectStore((s) => s.reorderShapes);
 
   const ctx = { canvasWidth, canvasHeight, existingCount: scene.shapes.length };
   const selectedShape = scene.shapes.find((s) => s.id === selectedShapeId) ?? null;
@@ -70,18 +65,12 @@ export function ShapeToolbar({
         <button onClick={() => handleAdd("line")}>+ Line</button>
       </div>
 
-      <ul className="shape-list">
-        {scene.shapes.map((shape) => (
-          <li key={shape.id}>
-            <button
-              className={shape.id === selectedShapeId ? "active" : ""}
-              onClick={() => onSelectShape(shape.id)}
-            >
-              {TYPE_LABEL[shape.type]} — {shape.name}
-            </button>
-          </li>
-        ))}
-      </ul>
+      <ShapeList
+        scene={scene}
+        selectedShapeId={selectedShapeId}
+        onSelectShape={onSelectShape}
+        onReorder={(orderedShapeIds) => reorderShapes(scene.id, orderedShapeIds)}
+      />
 
       {selectedShape && (
         <div className="shape-toolbar-selected">

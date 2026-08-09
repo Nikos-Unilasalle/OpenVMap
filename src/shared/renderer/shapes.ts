@@ -2,7 +2,8 @@ import { Container, Graphics, MeshSimple, Sprite, Texture } from "pixi.js";
 import { Crop, Point, Shape } from "../types";
 import { buildCornerPinMesh, buildWarpedPerimeter } from "./warp";
 
-const PLACEHOLDER_COLOR = 0x333333;
+/** Traces a shape's outline onto a Graphics, without filling or stroking it. */
+type PathTracer = (g: Graphics) => void;
 
 export function boundingBox(points: Point[]) {
   const xs = points.map((p) => p.x);
@@ -12,58 +13,78 @@ export function boundingBox(points: Point[]) {
   return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
 }
 
-function tracePath(g: Graphics, points: Point[], closed: boolean): void {
-  const [first, ...rest] = points;
-  if (!first) return;
-  g.moveTo(first.x, first.y);
-  for (const p of rest) g.lineTo(p.x, p.y);
-  if (closed) g.closePath();
+function polylineTracer(points: Point[], closed: boolean): PathTracer {
+  return (g) => {
+    const [first, ...rest] = points;
+    if (!first) return;
+    g.moveTo(first.x, first.y);
+    for (const p of rest) g.lineTo(p.x, p.y);
+    if (closed) g.closePath();
+  };
 }
 
-function texturedSpriteWithMask(
+/**
+ * Builds the shape's body: the media clipped to its outline, or — when no media
+ * is bound — that same outline filled with the shape's solid colour, so the
+ * coloured area always matches the stroke exactly.
+ */
+function buildBody(
   texture: Texture | null,
   bounds: { x: number; y: number; width: number; height: number },
   crop: Crop,
-  mask: Graphics,
+  tracePath: PathTracer,
+  fillColor: string,
 ): Container {
   const container = new Container();
-  if (texture) {
-    const sprite = new Sprite(texture);
-    sprite.x = bounds.x - crop.x * bounds.width * (1 / crop.width);
-    sprite.y = bounds.y - crop.y * bounds.height * (1 / crop.height);
-    sprite.width = bounds.width / crop.width;
-    sprite.height = bounds.height / crop.height;
-    container.addChild(sprite);
-  } else {
-    const placeholder = new Graphics()
-      .rect(bounds.x, bounds.y, bounds.width, bounds.height)
-      .fill(PLACEHOLDER_COLOR);
-    container.addChild(placeholder);
+
+  if (!texture) {
+    const solid = new Graphics();
+    tracePath(solid);
+    solid.fill(fillColor);
+    container.addChild(solid);
+    return container;
   }
+
+  const mask = new Graphics();
+  tracePath(mask);
+  mask.fill(0xffffff);
+
+  const sprite = new Sprite(texture);
+  sprite.x = bounds.x - crop.x * bounds.width * (1 / crop.width);
+  sprite.y = bounds.y - crop.y * bounds.height * (1 / crop.height);
+  sprite.width = bounds.width / crop.width;
+  sprite.height = bounds.height / crop.height;
+
+  container.addChild(sprite);
   container.addChild(mask);
   container.mask = mask;
   return container;
 }
 
+function addOutline(outer: Container, tracePath: PathTracer, width: number, color: string): void {
+  const outline = new Graphics();
+  tracePath(outline);
+  outline.stroke({ width, color });
+  outer.addChild(outline);
+}
+
 function buildRect(shape: Extract<Shape, { type: "rect" }>, texture: Texture | null): Container {
   const outer = new Container();
+  // The perimeter follows the warped edges, so both the solid fill and the
+  // outline match the mesh rather than the shape's bounding box.
+  const tracePath = polylineTracer(buildWarpedPerimeter(shape.corners, shape.edgeMidpoints), true);
 
   if (texture) {
     const { positions, uvs, indices } = buildCornerPinMesh(shape.corners, shape.edgeMidpoints, shape.crop);
     outer.addChild(new MeshSimple({ texture, vertices: positions, uvs, indices }));
   } else {
-    const box = boundingBox(shape.corners);
-    outer.addChild(new Graphics().rect(box.x, box.y, box.width, box.height).fill(PLACEHOLDER_COLOR));
+    const solid = new Graphics();
+    tracePath(solid);
+    solid.fill(shape.fillColor);
+    outer.addChild(solid);
   }
 
-  if (shape.strokeEnabled) {
-    const perimeter = buildWarpedPerimeter(shape.corners, shape.edgeMidpoints);
-    const outline = new Graphics();
-    tracePath(outline, perimeter, true);
-    outline.stroke({ width: shape.strokeWidth, color: shape.strokeColor });
-    outer.addChild(outline);
-  }
-
+  if (shape.strokeEnabled) addOutline(outer, tracePath, shape.strokeWidth, shape.strokeColor);
   return outer;
 }
 
@@ -75,42 +96,26 @@ function buildCircle(shape: Extract<Shape, { type: "circle" }>, texture: Texture
     width: shape.radiusX * 2,
     height: shape.radiusY * 2,
   };
-  const mask = new Graphics()
-    .ellipse(shape.center.x, shape.center.y, shape.radiusX, shape.radiusY)
-    .fill(0xffffff);
-  outer.addChild(texturedSpriteWithMask(texture, bounds, shape.crop, mask));
+  const tracePath: PathTracer = (g) =>
+    void g.ellipse(shape.center.x, shape.center.y, shape.radiusX, shape.radiusY);
 
-  if (shape.strokeEnabled) {
-    const outline = new Graphics()
-      .ellipse(shape.center.x, shape.center.y, shape.radiusX, shape.radiusY)
-      .stroke({ width: shape.strokeWidth, color: shape.strokeColor });
-    outer.addChild(outline);
-  }
-
+  outer.addChild(buildBody(texture, bounds, shape.crop, tracePath, shape.fillColor));
+  if (shape.strokeEnabled) addOutline(outer, tracePath, shape.strokeWidth, shape.strokeColor);
   return outer;
 }
 
 function buildBezier(shape: Extract<Shape, { type: "bezier" }>, texture: Texture | null): Container {
   const outer = new Container();
-  const bounds = boundingBox(shape.points);
-  const mask = new Graphics();
-  tracePath(mask, shape.points, shape.closed);
-  mask.fill(0xffffff);
-  outer.addChild(texturedSpriteWithMask(texture, bounds, shape.crop, mask));
+  const tracePath = polylineTracer(shape.points, shape.closed);
 
-  if (shape.strokeEnabled) {
-    const outline = new Graphics();
-    tracePath(outline, shape.points, shape.closed);
-    outline.stroke({ width: shape.strokeWidth, color: shape.strokeColor });
-    outer.addChild(outline);
-  }
-
+  outer.addChild(buildBody(texture, boundingBox(shape.points), shape.crop, tracePath, shape.fillColor));
+  if (shape.strokeEnabled) addOutline(outer, tracePath, shape.strokeWidth, shape.strokeColor);
   return outer;
 }
 
 function buildLine(shape: Extract<Shape, { type: "line" }>): Container {
   const g = new Graphics();
-  tracePath(g, shape.points, false);
+  polylineTracer(shape.points, false)(g);
   g.stroke({ width: shape.strokeWidth, color: shape.color });
   return g;
 }
