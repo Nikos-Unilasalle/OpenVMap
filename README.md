@@ -1,15 +1,21 @@
 # OpenVMap
 
-Open-source video mapping / VJ tool. Map images, videos and live [cables.gl](https://cables.gl)
-patches onto warped surfaces, and project the result full-screen onto a second display.
+Open-source video mapping / VJ tool. Map images, videos, text and live
+[cables.gl](https://cables.gl) patches onto warped surfaces, and project the result
+full-screen onto a second display.
+
+![Projection mapping onto physical volumes](docs/banner.jpg)
 
 Built with Tauri 2, React, TypeScript and PixiJS 8.
 
 ## Features
 
 - **Media bin** — images, video, audio and exported cables.gl patches; drag in from Finder or the OS file picker
-- **Shapes** — rectangles with 4-corner warp plus curved edge midpoints (Coons patch), ellipses, bezier polygons and colour line strokes
-- **Per-shape media** — each shape carries its own source, crop, opacity and blend mode, with an optional outline
+- **Shapes** — rectangles and text blocks with 4-corner warp plus curved edge midpoints (Coons patch), ellipses, bezier polygons and colour line strokes
+- **Per-shape source** — a media file or a solid colour, each with its own crop, opacity, blend mode and optional outline
+- **Text** — font, size, alignment and colour, warped through the same corner-pin mesh so it maps onto a surface
+- **Transform** — rotation and scale on any shape, by gizmo or by numeric field, without touching the underlying geometry
+- **Effects** — per-shape glow, plus strobe, colour-slide and media-pan animations driven by the wall clock
 - **Scenes** — build a set of scenes and crossfade between them live, with per-scene duration and easing
 - **Audio** — per-scene audio tracks with volume and mute, played only on the output
 - **Output window** — full-screen on any connected display, or a resizable external window
@@ -61,3 +67,7 @@ migrated forward on load, so missing fields get sensible defaults rather than cr
 Importing a cables.gl export runs that patch's JavaScript directly in the application page.
 This is required in order to sample its canvas as a WebGL texture — an iframe's canvas cannot
 be read cross-origin. Only import patches you trust.
+
+## Licence
+
+[MIT](LICENSE) © 2026 Nikos
