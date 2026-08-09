@@ -20,6 +20,7 @@ export function MainWindow() {
   const addScene = useProjectStore((s) => s.addScene);
   const updateScene = useProjectStore((s) => s.updateScene);
   const goLive = useProjectStore((s) => s.goLive);
+  const duplicateScene = useProjectStore((s) => s.duplicateScene);
   const updateShape = useProjectStore((s) => s.updateShape);
   const selectedShapeId = useProjectStore((s) => s.selectedShapeId);
   const selectShape = useProjectStore((s) => s.selectShape);
@@ -51,8 +52,8 @@ export function MainWindow() {
     isDragOverMedia,
     isDragOverCanvas,
     dropError,
-    handleCanvasDragOver,
-    handleCanvasDrop,
+    draggingMedia,
+    startMediaDrag,
   } = useCanvasMediaDrop({
     editingScene,
     canvasWidth: project.canvasWidth,
@@ -76,7 +77,7 @@ export function MainWindow() {
       >
         <aside className="panel media-bin" ref={mediaBinRef}>
           <h2>Chutier</h2>
-          <MediaBin isDragOver={isDragOverMedia} />
+          <MediaBin isDragOver={isDragOverMedia} onMediaDragStart={startMediaDrag} />
         </aside>
 
         <section className="panel scene-list">
@@ -102,7 +103,20 @@ export function MainWindow() {
               </li>
             ))}
           </ul>
-          <button onClick={handleAddScene}>+ Scene</button>
+          <div className="scene-list-actions">
+            <button onClick={handleAddScene}>+ Scene</button>
+            <button
+              disabled={!editingScene}
+              onClick={() => {
+                if (!editingScene) return;
+                const id = duplicateScene(editingScene.id);
+                if (id) setEditingSceneId(id);
+              }}
+              title="Duplicate the scene being edited"
+            >
+              Duplicate
+            </button>
+          </div>
         </section>
 
         <main className="panel scene-editor">
@@ -110,8 +124,6 @@ export function MainWindow() {
           <div
             className={`canvas-host${isDragOverCanvas ? " drag-over" : ""}`}
             ref={canvasHostRef}
-            onDragOver={handleCanvasDragOver}
-            onDrop={handleCanvasDrop}
           >
             {editingScene && (
               <SceneRenderer
@@ -174,6 +186,15 @@ export function MainWindow() {
           </CollapsibleSection>
         </aside>
       </div>
+
+      {draggingMedia && (
+        <div
+          className="media-drag-ghost"
+          style={{ left: draggingMedia.x + 12, top: draggingMedia.y + 12 }}
+        >
+          {draggingMedia.media.name}
+        </div>
+      )}
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { v4 as uuid } from "uuid";
 import {
   AudioTrack,
   MediaAsset,
+  Point,
   Project,
   Scene,
   Shape,
@@ -22,12 +23,14 @@ interface ProjectStore {
   removeMedia: (mediaId: string) => void;
 
   addScene: (name: string) => string;
+  duplicateScene: (sceneId: string) => string | null;
   removeScene: (sceneId: string) => void;
   updateScene: (sceneId: string, patch: Partial<Pick<Scene, "name" | "transitionDuration" | "transitionEasing">>) => void;
   goLive: (sceneId: string) => void;
 
   addShape: (sceneId: string, shape: Shape) => void;
   updateShape: (sceneId: string, shapeId: string, patch: Partial<Shape>) => void;
+  duplicateShape: (sceneId: string, shapeId: string) => string | null;
   removeShape: (sceneId: string, shapeId: string) => void;
   reorderShapes: (sceneId: string, orderedShapeIds: string[]) => void;
   selectShape: (shapeId: string | null) => void;
@@ -49,6 +52,29 @@ const emptyTransition: TransitionState = {
   durationMs: 0,
   easing: "easeInOut",
 };
+
+const DUPLICATE_OFFSET = 30;
+
+/** Shifts every geometry point of a shape, whatever its type. */
+function offsetShape(shape: Shape, delta: number): Shape {
+  const move = (p: Point): Point => ({ x: p.x + delta, y: p.y + delta });
+
+  switch (shape.type) {
+    case "rect":
+      return {
+        ...shape,
+        corners: shape.corners.map(move) as [Point, Point, Point, Point],
+        edgeMidpoints: Object.fromEntries(
+          Object.entries(shape.edgeMidpoints).map(([key, p]) => [key, move(p as Point)]),
+        ),
+      };
+    case "circle":
+      return { ...shape, center: move(shape.center) };
+    case "bezier":
+    case "line":
+      return { ...shape, points: shape.points.map(move) };
+  }
+}
 
 function mapScene(
   project: Project,
@@ -113,6 +139,28 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
     return id;
   },
 
+  duplicateScene: (sceneId) => {
+    const source = get().project.scenes.find((s) => s.id === sceneId);
+    if (!source) return null;
+
+    const copyId = uuid();
+    set((state) => {
+      const copy: Scene = {
+        ...source,
+        id: copyId,
+        name: `${source.name} copy`,
+        // Fresh ids throughout, so editing the copy cannot touch the original.
+        shapes: source.shapes.map((shape) => ({ ...shape, id: uuid() })),
+        audioTracks: source.audioTracks.map((track) => ({ ...track, id: uuid() })),
+      };
+      const at = state.project.scenes.findIndex((s) => s.id === sceneId) + 1;
+      const scenes = [...state.project.scenes];
+      scenes.splice(at, 0, copy);
+      return { project: { ...state.project, scenes } };
+    });
+    return copyId;
+  },
+
   removeScene: (sceneId) =>
     set((state) => ({
       project: {
@@ -172,6 +220,25 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
         ),
       })),
     })),
+
+  /** Inserts a copy directly in front of the original, offset so it is visible. */
+  duplicateShape: (sceneId, shapeId) => {
+    const scene = get().project.scenes.find((s) => s.id === sceneId);
+    const source = scene?.shapes.find((s) => s.id === shapeId);
+    if (!scene || !source) return null;
+
+    const copyId = uuid();
+    set((state) => ({
+      project: mapScene(state.project, sceneId, (current) => {
+        const copy = { ...offsetShape(source, DUPLICATE_OFFSET), id: copyId, name: `${source.name} copy` };
+        const at = current.shapes.findIndex((s) => s.id === shapeId) + 1;
+        const shapes = [...current.shapes];
+        shapes.splice(at, 0, copy);
+        return { ...current, shapes };
+      }),
+    }));
+    return copyId;
+  },
 
   removeShape: (sceneId, shapeId) =>
     set((state) => ({

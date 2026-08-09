@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useProjectStore } from "../shared/store";
+import { MediaAsset } from "../shared/types";
 import { pickCableFolder, pickMediaFiles } from "../shared/mediaImport";
 import { releaseMediaTexture } from "../shared/renderer/textures";
 import "./media-bin.css";
@@ -11,13 +12,12 @@ const TYPE_ICON: Record<string, string> = {
   cable: "🔗",
 };
 
-export const MEDIA_DRAG_MIME = "application/x-openvmap-media-id";
-
 interface MediaBinProps {
   isDragOver: boolean;
+  onMediaDragStart: (media: MediaAsset, startX: number, startY: number) => void;
 }
 
-export function MediaBin({ isDragOver }: MediaBinProps) {
+export function MediaBin({ isDragOver, onMediaDragStart }: MediaBinProps) {
   const media = useProjectStore((s) => s.project.media);
   const addMedia = useProjectStore((s) => s.addMedia);
   const removeMedia = useProjectStore((s) => s.removeMedia);
@@ -55,9 +55,10 @@ export function MediaBin({ isDragOver }: MediaBinProps) {
           <div
             className="media-card"
             key={item.id}
-            title={item.name}
-            draggable
-            onDragStart={(e) => e.dataTransfer.setData(MEDIA_DRAG_MIME, item.id)}
+            title={`${item.name} — drag onto the scene to place it`}
+            onPointerDown={(e) => {
+              if (e.button === 0) onMediaDragStart(item, e.clientX, e.clientY);
+            }}
           >
             <div className="media-thumb">
               {item.thumbnailPath ? (

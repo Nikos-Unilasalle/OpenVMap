@@ -337,6 +337,38 @@
   gap: 4px;
 }
 
+.scene-list-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.scene-list-actions button {
+  flex: 1;
+}
+
+.scene-list-actions button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.media-drag-ghost {
+  position: fixed;
+  z-index: 1000;
+  pointer-events: none;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  padding: 5px 9px;
+  font-size: 11px;
+  color: var(--text-primary);
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
 .scene-row button:first-child {
   flex: 1;
   display: flex;

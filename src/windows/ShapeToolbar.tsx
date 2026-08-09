@@ -29,6 +29,7 @@ export function ShapeToolbar({
 }: ShapeToolbarProps) {
   const addShape = useProjectStore((s) => s.addShape);
   const removeShape = useProjectStore((s) => s.removeShape);
+  const duplicateShape = useProjectStore((s) => s.duplicateShape);
   const updateShape = useProjectStore((s) => s.updateShape);
   const reorderShapes = useProjectStore((s) => s.reorderShapes);
 
@@ -51,6 +52,12 @@ export function ShapeToolbar({
   function handleAddPoint() {
     if (!selectedShape || (selectedShape.type !== "bezier" && selectedShape.type !== "line")) return;
     updateShape(scene.id, selectedShape.id, { points: addPointTo(selectedShape) });
+  }
+
+  function handleDuplicate() {
+    if (!selectedShape) return;
+    const copyId = duplicateShape(scene.id, selectedShape.id);
+    if (copyId) onSelectShape(copyId);
   }
 
   function handleDelete() {
@@ -85,6 +92,7 @@ export function ShapeToolbar({
             {(selectedShape.type === "bezier" || selectedShape.type === "line") && (
               <button onClick={handleAddPoint}>+ Point</button>
             )}
+            <button onClick={handleDuplicate}>Duplicate</button>
             <button onClick={handleDelete}>Delete</button>
           </div>
         )}

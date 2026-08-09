@@ -51,6 +51,8 @@
   border-radius: 6px;
   padding: 6px;
   transition: border-color 0.15s;
+  cursor: grab;
+  user-select: none;
 }
 
 .media-card:hover {

@@ -69,4 +69,14 @@ describe("parseCableIndexHtml", () => {
   test("defaults the asset prefix to empty when absent", () => {
     expect(parseCableIndexHtml("<script src='a.js'></script>").assetPrefix).toBe("");
   });
+
+  test("reads the canvas id the export's own bootstrap expects", () => {
+    const html = `<canvas id="myCanvas" class="full"></canvas><script src="js/cables.min.js"></script>`;
+
+    expect(parseCableIndexHtml(html).canvasId).toBe("myCanvas");
+  });
+
+  test("falls back to the conventional canvas id when none is declared", () => {
+    expect(parseCableIndexHtml("<script src='a.js'></script>").canvasId).toBe("glcanvas");
+  });
 });

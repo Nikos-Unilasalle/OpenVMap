@@ -47,6 +47,8 @@ interface CableExportLayout {
   /** Patch JSON path relative to the export folder, when the export ships one. */
   patchFile: string | null;
   assetPrefix: string;
+  /** Canvas element id the export's own bootstrap expects to find. */
+  canvasId: string;
 }
 
 /**
@@ -64,8 +66,9 @@ export function parseCableIndexHtml(html: string): CableExportLayout {
 
   const patchFile = /patchFile\s*:\s*["']([^"']+)["']/i.exec(html)?.[1] ?? null;
   const assetPrefix = /prefixAssetPath\s*:\s*["']([^"']*)["']/i.exec(html)?.[1] ?? "";
+  const canvasId = /<canvas[^>]*\sid=["']([^"']+)["']/i.exec(html)?.[1] ?? "glcanvas";
 
-  return { scripts, patchFile, assetPrefix };
+  return { scripts, patchFile, assetPrefix, canvasId };
 }
 
 async function readLayout(folderPath: string): Promise<CableExportLayout> {
@@ -115,41 +118,46 @@ export async function loadCablePatch(mediaId: string, folderPath: string): Promi
     throw new Error("index.html loads no local scripts; not a cables.gl export");
   }
 
-  // Sequential: the ops bundle registers itself against the runtime loaded before it.
+  // The canvas must exist under the id the export expects before its scripts
+  // run, because some exports look it up as soon as they are evaluated.
+  const canvas = document.createElement("canvas");
+  canvas.id = layout.canvasId;
+  canvas.width = CANVAS_WIDTH;
+  canvas.height = CANVAS_HEIGHT;
+  // Kept inside the viewport but fully transparent: a canvas parked far
+  // off-screen can be skipped by the compositor and never produce pixels.
+  canvas.style.cssText =
+    "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none;z-index:-1";
+  canvas.dataset.openvmapMedia = mediaId;
+  document.body.appendChild(canvas);
+
   for (const script of layout.scripts) {
     await loadScript(convertFileSrc(joinPath(folderPath, script)));
   }
 
   if (!window.CABLES) {
+    canvas.remove();
     throw new Error("the CABLES runtime did not register after loading the export's scripts");
   }
 
-  const canvas = document.createElement("canvas");
-  canvas.id = `cable-canvas-${mediaId}`;
-  canvas.width = CANVAS_WIDTH;
-  canvas.height = CANVAS_HEIGHT;
-  canvas.style.position = "fixed";
-  canvas.style.left = "-99999px";
-  document.body.appendChild(canvas);
+  try {
+    // Exports that inline their patch omit patchFile; CABLES then uses the
+    // patch its ops bundle registered on itself.
+    new window.CABLES.Patch({
+      ...(layout.patchFile ? { patchFile: convertFileSrc(joinPath(folderPath, layout.patchFile)) } : {}),
+      prefixAssetPath: convertFileSrc(joinPath(folderPath, layout.assetPrefix)),
+      glCanvasId: canvas.id,
+      onError: (err) => console.error("cables patch error", err),
+      onFinishedLoading: () => {},
+    });
+  } catch (err) {
+    canvas.remove();
+    throw err instanceof Error ? err : new Error(String(err));
+  }
 
-  return new Promise((resolve, reject) => {
-    function fail(err: unknown) {
-      canvas.remove();
-      reject(err instanceof Error ? err : new Error(String(err)));
-    }
-
-    try {
-      // Exports that inline the patch omit patchFile; CABLES then reads the
-      // patch the ops bundle registered on itself.
-      new window.CABLES!.Patch({
-        ...(layout.patchFile ? { patchFile: convertFileSrc(joinPath(folderPath, layout.patchFile)) } : {}),
-        prefixAssetPath: convertFileSrc(joinPath(folderPath, layout.assetPrefix)),
-        glCanvasId: canvas.id,
-        onError: fail,
-        onFinishedLoading: () => resolve(Texture.from(canvas)),
-      });
-    } catch (err) {
-      fail(err);
-    }
-  });
+  // The texture is returned straight away rather than waiting on
+  // onFinishedLoading: not every export invokes it, and waiting would leave the
+  // shape stuck on its fill colour forever. The per-frame source.update() picks
+  // up the patch's output as soon as it starts drawing.
+  return Texture.from(canvas);
 }
